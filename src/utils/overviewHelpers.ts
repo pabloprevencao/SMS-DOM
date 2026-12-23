@@ -1,0 +1,142 @@
+import type { ExecutiveSummary, ModuleKey, SstDataset } from '../types/sst';
+import {
+  computeCipaKpis,
+  parseCipaCronograma,
+  parseCipaMeetings,
+} from './cipaHelpers';
+import { normalizeEpiRows, computeEpiStats } from './epiHelpers';
+
+export interface OverviewMenuCardItem {
+  key: ModuleKey;
+  title: string;
+  subtitle: string;
+  primaryMetric: string;
+  secondaryMetric: string;
+  accentTone: 'orange' | 'sky' | 'emerald' | 'rose' | 'amber';
+  actionLabel: string;
+  quickCreateLabel?: string;
+}
+
+export interface OverviewCipaHighlight {
+  id: string;
+  unidade: string;
+  title: string;
+  date: string;
+  detail: string;
+  tone: 'danger' | 'warn' | 'info';
+}
+
+export function buildOverviewMenuCards(
+  dataset: SstDataset,
+  summary: ExecutiveSummary
+): OverviewMenuCardItem[] {
+  const complianceRate =
+    summary.treinamentosTotal > 0
+      ? Math.round((summary.treinamentosEmDia / summary.treinamentosTotal) * 100)
+      : 0;
+
+  const cipaMeetings = parseCipaMeetings(dataset.cipa.alertas);
+  const cipaProcess = parseCipaCronograma(dataset.cipa.cronograma, cipaMeetings);
+  const cipaKpis = computeCipaKpis(cipaProcess, cipaMeetings);
+
+  const normalizedEpis = normalizeEpiRows(dataset.epi);
+  const epiStats = computeEpiStats(normalizedEpis);
+
+  return [
+    {
+      key: 'manutencao',
+      title: 'Manutenção',
+      subtitle: 'Chamados corretivos, prioridades e acompanhamento por filial',
+      primaryMetric: `${summary.chamadosAbertos} abertos`,
+      secondaryMetric:
+        summary.chamadosAltaPrioridade > 0
+          ? `${summary.chamadosAltaPrioridade} críticos/alta · SLA ${summary.tempoMedioResolucaoDias}d`
+          : `${summary.chamadosResolvidos} resolvidos · SLA ${summary.tempoMedioResolucaoDias}d`,
+      accentTone: 'orange',
+      actionLabel: 'Abrir Manutenção',
+      quickCreateLabel: 'Novo Chamado',
+    },
+    {
+      key: 'treinamentos',
+      title: 'Treinamentos NR',
+      subtitle: 'Matriz obrigatória, faltantes por colaborador e Kanban SST',
+      primaryMetric: summary.treinamentosTotal > 0 ? `${complianceRate}% em dia` : '0 registros',
+      secondaryMetric: `${summary.treinamentosVencidos} vencidos · ${summary.treinamentosPendentesAssinatura} s/ assinatura`,
+      accentTone: 'sky',
+      actionLabel: 'Abrir Treinamentos',
+      quickCreateLabel: 'Cadastrar',
+    },
+    {
+      key: 'cipa',
+      title: 'CIPA (NR-5)',
+      subtitle: 'Kanban do processo eleitoral, reuniões mensais e calendário anual',
+      primaryMetric: `${cipaKpis.unidadesTotal} unidades`,
+      secondaryMetric: `${cipaKpis.alertasUrgentes} alertas NR-5 · ${cipaKpis.reunioesProximas} reuniões próximas`,
+      accentTone: 'emerald',
+      actionLabel: 'Abrir Kanban CIPA',
+    },
+    {
+      key: 'acidentes',
+      title: 'Acidentes (CAT)',
+      subtitle: 'Controle de ocorrências, afastamentos e indicadores de segurança',
+      primaryMetric: `${summary.acidentesTotal} registros`,
+      secondaryMetric: `${summary.acidentesComAfastamento} c/ afastamento · ${summary.diasAfastadosTotal} dias`,
+      accentTone: 'rose',
+      actionLabel: 'Abrir Acidentes',
+      quickCreateLabel: 'Registrar CAT',
+    },
+    {
+      key: 'epi',
+      title: 'EPI por Função',
+      subtitle: 'Consulta rápida por setor e cargo com catálogo completo de EPIs',
+      primaryMetric: `${epiStats.uniqueEpis.length} EPIs`,
+      secondaryMetric: `${epiStats.setores.length} setores · ${epiStats.cargos.length} cargos`,
+      accentTone: 'amber',
+      actionLabel: 'Consultar EPIs',
+      quickCreateLabel: 'Cadastrar EPI',
+    },
+  ];
+}
+
+export function buildOverviewCipaHighlights(
+  dataset: SstDataset
+): OverviewCipaHighlight[] {
+  const meetings = parseCipaMeetings(dataset.cipa.alertas);
+  const processes = parseCipaCronograma(dataset.cipa.cronograma, meetings);
+
+  const highlights: OverviewCipaHighlight[] = [];
+
+  // Prioritize urgent NR-5 electoral process alerts first
+  processes
+    .filter((p) => p.isUrgent || (p.etapaStep >= 2 && p.etapaStep <= 6))
+    .slice(0, 3)
+    .forEach((p) => {
+      highlights.push({
+        id: `proc-${p.id}`,
+        unidade: p.unidade,
+        title: `${p.alertaPrazo} · ${p.etapaAtual}`,
+        date: p.proximoMarco || p.terminoMandato || '—',
+        detail: p.checklistAcao || 'Acompanhar cronograma NR-5.',
+        tone: p.isUrgent ? 'danger' : 'warn',
+      });
+    });
+
+  // Add upcoming / overdue meetings up to 5 total items
+  const remaining = Math.max(0, 5 - highlights.length);
+  meetings
+    .filter((m) => m.laneId === 'atrasadas' || m.laneId === 'proximas')
+    .sort((a, b) => (a.diasRestantes ?? 9999) - (b.diasRestantes ?? 9999))
+    .slice(0, remaining)
+    .forEach((m) => {
+      highlights.push({
+        id: `meet-${m.id}`,
+        unidade: m.unidade,
+        title: `${m.reuniao} Reunião CIPA · ${m.statusAlerta}`,
+        date: m.data || '—',
+        detail: m.horario ? `Agendada para ${m.horario}` : 'Reunião ordinária CIPA',
+        tone: m.laneId === 'atrasadas' ? 'danger' : 'warn',
+      });
+    });
+
+  return highlights;
+}

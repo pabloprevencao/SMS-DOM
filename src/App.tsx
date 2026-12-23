@@ -1,0 +1,733 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Calculator,
+  ExternalLink,
+  Menu,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import type {
+  ManutencaoRecord,
+  ModuleKey,
+  PendingConfirmation,
+  SheetKey,
+  SstDataset,
+  TreinamentoFormInput,
+  TreinamentoRecord,
+} from './types/sst';
+import {
+  AppsScriptPermissionError,
+  addAcidenteViaAppsScript,
+  addEpiViaAppsScript,
+  addManutencaoViaAppsScript,
+  createTreinamentosViaAppsScript,
+  deleteTreinamentoViaAppsScript,
+  fetchAllViaAppsScript,
+  recalcularTreinamentosViaAppsScript,
+  toggleSignedViaAppsScript,
+  updateManutencaoViaAppsScript,
+  updateTreinamentoViaAppsScript,
+} from './services/appsScriptApi';
+import {
+  PLANILHAS_IDS,
+  computeExecutiveSummary,
+} from './utils/sstCalculations';
+import { ConfirmMutationModal } from './components/ConfirmMutationModal';
+import { OverviewView } from './components/OverviewView';
+import { ManutencaoView } from './components/ManutencaoView';
+import { TreinamentosView } from './components/TreinamentosView';
+import { CipaView } from './components/CipaView';
+import { AcidentesView } from './components/AcidentesView';
+import { EpiView } from './components/EpiView';
+import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+
+const NAV_ITEMS: { key: ModuleKey; label: string }[] = [
+  { key: 'overview', label: 'Visão Geral' },
+  { key: 'manutencao', label: 'Manutenção' },
+  { key: 'treinamentos', label: 'Treinamentos NR' },
+  { key: 'cipa', label: 'CIPA (NR-5)' },
+  { key: 'acidentes', label: 'Acidentes (CAT)' },
+  { key: 'epi', label: 'EPI por Função' },
+];
+
+const QUICK_ACTIONS: { module: ModuleKey; label: string }[] = [
+  { module: 'manutencao', label: 'Novo Chamado' },
+  { module: 'treinamentos', label: 'Cadastrar Treinamento' },
+  { module: 'acidentes', label: 'Registrar CAT' },
+  { module: 'epi', label: 'Cadastrar EPI' },
+];
+
+const SPREADSHEET_LINKS: { key: SheetKey; label: string }[] = [
+  { key: 'MANUTENCAO', label: 'Planilha Manutenção' },
+  { key: 'TREINAMENTOS', label: 'Planilha Treinamentos' },
+  { key: 'CIPA', label: 'Planilha CIPA' },
+  { key: 'ACIDENTES', label: 'Planilha Acidentes' },
+  { key: 'EPI', label: 'Planilha EPI' },
+];
+
+const MODULE_META: Record<
+  ModuleKey,
+  { title: string; subtitle: string; primaryActionLabel?: string }
+> = {
+  overview: {
+    title: 'Visão Geral',
+    subtitle: 'Indicadores consolidados em tempo real das 5 planilhas de SST',
+  },
+  manutencao: {
+    title: 'Manutenção',
+    subtitle: 'Painel de indicadores, filtros por filial e chamados sincronizados com Base_Manutencao',
+    primaryActionLabel: 'Novo Chamado',
+  },
+  treinamentos: {
+    title: 'Treinamentos NR',
+    subtitle: 'Base de treinamentos, Matriz Obrigatória por cargo, Matriz de Colaboradores e Kanban SST',
+    primaryActionLabel: 'Novo Treinamento',
+  },
+  cipa: {
+    title: 'CIPA (NR-5)',
+    subtitle: 'Kanban do processo eleitoral NR-5, Kanban de reuniões e calendário anual das unidades',
+  },
+  acidentes: {
+    title: 'Acidentes (CAT)',
+    subtitle: 'Controle de ocorrências, afastamentos e indicadores (Base_Controle_CAT)',
+    primaryActionLabel: 'Registrar CAT',
+  },
+  epi: {
+    title: 'EPI por Função',
+    subtitle: 'Consulta por setor e cargo, catálogo pesquisável com cópia de CA e cadastro em EPI_por_Funcao',
+    primaryActionLabel: 'Novo EPI',
+  },
+};
+
+function emptyDataset(): SstDataset {
+  return {
+    manutencao: [],
+    treinamentos: [],
+    treinamentosExtras: {
+      synced: false,
+      matrizObrigatoria: { sheetName: 'matriz_Obrigatoria', headers: [], rows: [] },
+      matrizColaboradores: { sheetName: 'matriz_colaboradores', headers: [], rows: [] },
+      relatorioFilial: { sheetName: 'relatorio_filial', headers: [], rows: [] },
+      kanbanSst: { sheetName: 'Kanban de Treinamentos de SST', headers: [], rows: [] },
+    },
+    cipa: { cronograma: [], calendario: [], alertas: [] },
+    acidentes: { headers: [], registros: [], opcoesCadastro: [], calcDashboard: [] },
+    epi: { headers: [], dados: [] },
+    meta: {
+      treinamentosSheetName: 'Base_Treinamentos',
+      treinamentosSheetId: null,
+      manutencaoSheetName: 'Base_Manutencao',
+      acidentesSheetName: 'Base_Controle_CAT',
+      epiSheetName: 'EPI_por_Funcao',
+    },
+  };
+}
+
+export default function App() {
+  const [activeModule, setActiveModule] = useState<ModuleKey>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dataset, setDataset] = useState<SstDataset>(() => emptyDataset());
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [createModalFor, setCreateModalFor] = useState<ModuleKey | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
+
+  const showNotice = useCallback((type: 'success' | 'error', text: string) => {
+    setNotice({ type, text });
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setPermissionError(null);
+    try {
+      const nextDataset = await fetchAllViaAppsScript();
+      setDataset(nextDataset);
+      setLastSyncAt(new Date().toISOString());
+    } catch (err) {
+      if (err instanceof AppsScriptPermissionError) {
+        setPermissionError(err.message);
+      } else {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível carregar os dados do Google Apps Script.';
+        showNotice('error', msg);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [showNotice]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // --- Confirmed Mutation Runner ---
+  const executeConfirmedMutation = async () => {
+    if (!pendingConfirm) return;
+    setSaving(true);
+    try {
+      await pendingConfirm.onConfirm();
+      setPendingConfirm(null);
+    } catch (err) {
+      setPendingConfirm(null);
+      if (err instanceof AppsScriptPermissionError) {
+        setPermissionError(err.message);
+        return;
+      }
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : 'Erro ao gravar alteração na planilha.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // --- Mutation Requests (ALL require explicit user confirmation dialog) ---
+  const requestCreateManutencao = (
+    dados: Omit<ManutencaoRecord, '_row' | 'ID Chamado' | 'Tempo (Dias)'>
+  ) => {
+    setPendingConfirm({
+      title: 'Confirmar novo chamado',
+      description: 'Um novo registro de manutenção será gravado na planilha Base_Manutencao.',
+      targetSheet: dataset.meta.manutencaoSheetName,
+      details: [
+        `Filial: ${dados.Filial} · Prioridade: ${dados.Prioridade}`,
+        `Problema: ${dados.Problema}`,
+      ],
+      confirmLabel: 'Gravar Chamado',
+      onConfirm: async () => {
+        const novoId = await addManutencaoViaAppsScript(dados);
+        await loadData();
+        showNotice('success', `Chamado ${novoId} gravado em ${dataset.meta.manutencaoSheetName}.`);
+      },
+    });
+  };
+
+  const requestUpdateManutencao = (
+    ticket: ManutencaoRecord,
+    dados: Omit<ManutencaoRecord, '_row' | 'ID Chamado' | 'Tempo (Dias)'>,
+    reasonLabel?: string
+  ) => {
+    setPendingConfirm({
+      title: reasonLabel || `Atualizar chamado ${ticket['ID Chamado']}`,
+      description: `A linha ${ticket._row} da planilha Base_Manutencao será atualizada.`,
+      targetSheet: `${dataset.meta.manutencaoSheetName} (linha ${ticket._row})`,
+      details: [
+        `Status: ${ticket.Status} → ${dados.Status}`,
+        `Problema: ${dados.Problema}`,
+      ],
+      confirmLabel: 'Atualizar Linha',
+      onConfirm: async () => {
+        await updateManutencaoViaAppsScript(ticket._row, ticket['ID Chamado'], dados);
+        await loadData();
+        showNotice('success', `Chamado ${ticket['ID Chamado']} atualizado na planilha.`);
+      },
+    });
+  };
+
+  const requestCreateTreinamento = (data: TreinamentoFormInput) => {
+    setPendingConfirm({
+      title: 'Confirmar cadastro de treinamento',
+      description: 'Uma nova linha será gravada em Base_Treinamentos com validade calculada.',
+      targetSheet: dataset.meta.treinamentosSheetName,
+      details: [
+        `Colaborador: ${data.colaborador} (${data.filial})`,
+        `Curso: ${data.treinamento} · ${data.norma}`,
+      ],
+      confirmLabel: 'Gravar Treinamento',
+      onConfirm: async () => {
+        await createTreinamentosViaAppsScript([data]);
+        await loadData();
+        showNotice('success', 'Treinamento gravado em Base_Treinamentos.');
+      },
+    });
+  };
+
+  const requestCreateTreinamentoBatch = (dataList: TreinamentoFormInput[]) => {
+    setPendingConfirm({
+      title: `Confirmar cadastro em lote (${dataList.length} colaboradores)`,
+      description: `${dataList.length} novas linhas serão inseridas em Base_Treinamentos.`,
+      targetSheet: dataset.meta.treinamentosSheetName,
+      details: [
+        `Curso: ${dataList[0]?.treinamento} (${dataList[0]?.norma})`,
+        `Participantes: ${dataList
+          .slice(0, 4)
+          .map((d) => d.colaborador)
+          .join(', ')}${dataList.length > 4 ? ` e mais ${dataList.length - 4}` : ''}`,
+      ],
+      confirmLabel: `Gravar ${dataList.length} Registros`,
+      onConfirm: async () => {
+        await createTreinamentosViaAppsScript(dataList);
+        await loadData();
+        showNotice('success', `Turma com ${dataList.length} colaboradores gravada na planilha.`);
+      },
+    });
+  };
+
+  const requestUpdateTreinamento = (existing: TreinamentoRecord, data: TreinamentoFormInput) => {
+    setPendingConfirm({
+      title: 'Confirmar edição de treinamento',
+      description: `A linha ${existing.sheetRowNumber} de Base_Treinamentos será atualizada.`,
+      targetSheet: `${dataset.meta.treinamentosSheetName} (linha ${existing.sheetRowNumber})`,
+      details: [
+        `Colaborador: ${data.colaborador}`,
+        `Curso: ${data.treinamento} (${data.norma})`,
+      ],
+      confirmLabel: 'Salvar Alteração',
+      onConfirm: async () => {
+        await updateTreinamentoViaAppsScript(existing.sheetRowNumber, data);
+        await loadData();
+        showNotice('success', 'Treinamento atualizado na planilha.');
+      },
+    });
+  };
+
+  const requestToggleSigned = (record: TreinamentoRecord, assinado: boolean) => {
+    setPendingConfirm({
+      title: assinado ? 'Marcar lista como assinada?' : 'Remover marcação de assinatura?',
+      description: `A coluna Assinado (linha ${record.sheetRowNumber}) será atualizada.`,
+      targetSheet: `${dataset.meta.treinamentosSheetName} (linha ${record.sheetRowNumber})`,
+      details: [
+        `Colaborador: ${record.colaborador}`,
+        `Norma: ${record.norma} · Novo valor: ${assinado ? 'Assinado' : 'Pendente'}`,
+      ],
+      confirmLabel: 'Atualizar Assinatura',
+      onConfirm: async () => {
+        await toggleSignedViaAppsScript(record.sheetRowNumber, assinado);
+        await loadData();
+        showNotice('success', 'Status de assinatura atualizado na planilha.');
+      },
+    });
+  };
+
+  const requestDeleteTreinamento = (record: TreinamentoRecord) => {
+    setPendingConfirm({
+      title: 'Excluir linha de treinamento?',
+      description: `Esta ação removerá permanentemente a linha ${record.sheetRowNumber} de Base_Treinamentos.`,
+      targetSheet: `${dataset.meta.treinamentosSheetName} (linha ${record.sheetRowNumber})`,
+      details: [
+        `Colaborador: ${record.colaborador}`,
+        `Treinamento: ${record.treinamento} (${record.norma})`,
+      ],
+      destructive: true,
+      confirmLabel: 'Excluir Linha da Planilha',
+      onConfirm: async () => {
+        await deleteTreinamentoViaAppsScript(record.sheetRowNumber);
+        await loadData();
+        showNotice('success', 'Linha removida de Base_Treinamentos.');
+      },
+    });
+  };
+
+  const requestCreateAcidente = (dados: Record<string, string>) => {
+    setPendingConfirm({
+      title: 'Confirmar registro de CAT',
+      description: 'Uma nova ocorrência será adicionada ao final da aba Base_Controle_CAT.',
+      targetSheet: dataset.meta.acidentesSheetName,
+      details: [
+        `Colaborador: ${dados['Colaborador'] || '—'} · Filial: ${dados['Filial'] || '—'}`,
+        `Tipo: ${dados['Tipo de Acidente'] || '—'} · Data: ${dados['Data'] || '—'}`,
+      ],
+      confirmLabel: 'Gravar CAT na Planilha',
+      onConfirm: async () => {
+        await addAcidenteViaAppsScript(dados);
+        await loadData();
+        showNotice('success', 'Ocorrência gravada em Base_Controle_CAT.');
+      },
+    });
+  };
+
+  const requestCreateEpi = (dados: Record<string, string>) => {
+    setPendingConfirm({
+      title: 'Confirmar cadastro de EPI por Função',
+      description: 'Uma nova linha será adicionada na planilha EPI_por_Funcao.',
+      targetSheet: dataset.meta.epiSheetName,
+      details: [
+        `Função: ${dados['Função'] || dados['Funcao'] || '—'}`,
+        `EPI: ${dados['EPI'] || '—'} · CA: ${dados['CA'] || '—'}`,
+      ],
+      confirmLabel: 'Gravar EPI na Planilha',
+      onConfirm: async () => {
+        await addEpiViaAppsScript(dados);
+        await loadData();
+        showNotice('success', 'EPI cadastrado em EPI_por_Funcao.');
+      },
+    });
+  };
+
+  const requestRecalcularTreinamentos = () => {
+    setMobileMenuOpen(false);
+    setPendingConfirm({
+      title: 'Recalcular validades de todos os treinamentos?',
+      description:
+        'As colunas Data de Vencimento, Dias Restantes e Status serão recalculadas na planilha Base_Treinamentos.',
+      targetSheet: dataset.meta.treinamentosSheetName,
+      details: ['Ação: recalcularStatusTreinamentos()', 'Aviso prévio configurado: 30 dias'],
+      confirmLabel: 'Recalcular Agora',
+      onConfirm: async () => {
+        await recalcularTreinamentosViaAppsScript();
+        await loadData();
+        showNotice('success', 'Validades e status de Base_Treinamentos recalculados com sucesso.');
+      },
+    });
+  };
+
+  const summary = useMemo(() => computeExecutiveSummary(dataset), [dataset]);
+  const currentMeta = MODULE_META[activeModule];
+
+  const handleSelectNav = (key: ModuleKey) => {
+    setActiveModule(key);
+    setMobileMenuOpen(false);
+  };
+
+  const handleQuickAction = (mod: ModuleKey) => {
+    setActiveModule(mod);
+    setCreateModalFor(mod);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0B1120] text-slate-100 flex">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Sidebar (264px) — Complete Menu for All Functions */}
+      <aside
+        aria-label="Menu principal de funções"
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-66 bg-[#0F172A] border-r border-slate-800/90 text-slate-200 flex flex-col shrink-0 transition-transform duration-200 ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-slate-800">
+          <button
+            type="button"
+            onClick={() => handleSelectNav('overview')}
+            aria-label="Voltar para Visão Geral — DOM Atacadista Prevenção SST"
+            className="bg-white rounded-md px-2.5 py-1.5 flex items-center justify-center shrink-0 hover:opacity-95 transition-opacity cursor-pointer"
+          >
+            <img
+              src={BRAND_LOGO_PATH}
+              alt="DOM Atacadista"
+              referrerPolicy="no-referrer"
+              className="h-6 w-auto object-contain select-none"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fechar menu lateral"
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
+          {/* Primary Modules */}
+          <div className="space-y-1.5">
+            <p className="px-3 pb-1 text-xs font-medium text-slate-400">Módulos SST</p>
+            {NAV_ITEMS.map((item) => {
+              const active = activeModule === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleSelectNav(item.key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-2.5 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-teal-500/15 text-teal-200 border border-teal-500/35'
+                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <ModuleLogo module={item.key} size="sm" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Direct Quick Actions */}
+          <div className="space-y-1 pt-4 border-t border-slate-800/80">
+            <p className="px-3 pb-1 text-xs font-medium text-slate-400">Ações Rápidas</p>
+            {QUICK_ACTIONS.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => handleQuickAction(action.module)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                <span className="truncate">{action.label}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={requestRecalcularTreinamentos}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Calculator className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+              <span className="truncate">Recalcular Validades NR</span>
+            </button>
+          </div>
+
+          {/* Direct links to the 5 Google Spreadsheets */}
+          <div className="space-y-1 pt-4 border-t border-slate-800/80">
+            <p className="px-3 pb-1 text-xs font-medium text-slate-400">
+              Abrir no Google Sheets
+            </p>
+            {SPREADSHEET_LINKS.map((sheet) => (
+              <a
+                key={sheet.key}
+                href={`https://docs.google.com/spreadsheets/d/${PLANILHAS_IDS[sheet.key]}/edit`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-slate-300 hover:text-white hover:bg-slate-800/50 rounded-md transition-colors whitespace-nowrap"
+              >
+                <span className="truncate">{sheet.label}</span>
+                <ExternalLink className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        <div className="p-3 border-t border-slate-800 text-xs text-slate-400 px-4">
+          Conectado via Apps Script
+        </div>
+      </aside>
+
+      {/* Main Workspace Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar Contract */}
+        <header className="sticky top-0 z-30 h-16 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Abrir menu de navegação"
+              className="lg:hidden p-2 -ml-1 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <nav aria-label="Caminho atual" className="flex items-center gap-2 text-sm min-w-0">
+              <span className="text-slate-400 hidden sm:inline whitespace-nowrap">
+                Prevenção SST
+              </span>
+              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
+                /
+              </span>
+              <h1 className="text-base font-semibold text-white truncate">
+                {currentMeta.title}
+              </h1>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton />
+            <button
+              type="button"
+              disabled={loading}
+              onClick={loadData}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-200 bg-[#111827] border border-slate-700 rounded-md hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              Atualizar
+            </button>
+
+            {currentMeta.primaryActionLabel && (
+              <button
+                type="button"
+                onClick={() => setCreateModalFor(activeModule)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-teal-400 hover:bg-teal-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                {currentMeta.primaryActionLabel}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Content Viewport */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <p className="text-sm text-slate-400">{currentMeta.subtitle}</p>
+            {lastSyncAt && (
+              <span className="text-xs font-mono tabular-nums text-slate-400 whitespace-nowrap">
+                Atualizado às{' '}
+                {new Date(lastSyncAt).toLocaleTimeString('pt-BR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            )}
+          </div>
+
+          {notice && (
+            <div
+              role="status"
+              className={`px-4 py-3 text-xs font-medium rounded-md border flex items-center justify-between gap-4 ${
+                notice.type === 'error'
+                  ? 'bg-rose-950/60 border-rose-800 text-rose-200'
+                  : 'bg-emerald-950/60 border-emerald-800 text-emerald-200'
+              }`}
+            >
+              <span>{notice.text}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Fechar aviso"
+                className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {permissionError && (
+            <div
+              role="alert"
+              className="p-5 rounded-lg border border-amber-700/80 bg-amber-950/40 text-amber-100 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1.5 text-sm">
+                  <p className="font-semibold text-white">
+                    Permissão pendente no Google Apps Script (Erro 403)
+                  </p>
+                  <p className="text-xs text-amber-200/90 leading-relaxed">{permissionError}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 pl-8">
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-md cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Testar conexão novamente
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="space-y-4" aria-label="Carregando dados das Planilhas Google">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-28 bg-[#111827] border border-slate-800 rounded-lg p-5 animate-pulse"
+                  >
+                    <div className="h-3 w-24 bg-slate-800 rounded" />
+                    <div className="h-7 w-16 bg-slate-800 rounded mt-4" />
+                  </div>
+                ))}
+              </div>
+              <div className="h-72 bg-[#111827] border border-slate-800 rounded-lg p-5 animate-pulse" />
+            </div>
+          ) : (
+            <>
+              {activeModule === 'overview' && (
+                <OverviewView
+                  dataset={dataset}
+                  summary={summary}
+                  onNavigate={handleSelectNav}
+                  onQuickAction={handleQuickAction}
+                  onRecalcularTreinamentos={requestRecalcularTreinamentos}
+                />
+              )}
+
+              {activeModule === 'manutencao' && (
+                <ManutencaoView
+                  records={dataset.manutencao}
+                  saving={saving}
+                  isModalOpen={createModalFor === 'manutencao'}
+                  onOpenCreate={() => setCreateModalFor('manutencao')}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRequestCreate={requestCreateManutencao}
+                  onRequestUpdate={requestUpdateManutencao}
+                />
+              )}
+
+              {activeModule === 'treinamentos' && (
+                <TreinamentosView
+                  records={dataset.treinamentos}
+                  extras={dataset.treinamentosExtras}
+                  saving={saving}
+                  isModalOpen={createModalFor === 'treinamentos'}
+                  onOpenCreate={() => setCreateModalFor('treinamentos')}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRefresh={loadData}
+                  onRequestCreate={requestCreateTreinamento}
+                  onRequestCreateBatch={requestCreateTreinamentoBatch}
+                  onRequestUpdate={requestUpdateTreinamento}
+                  onRequestToggleSigned={requestToggleSigned}
+                  onRequestDelete={requestDeleteTreinamento}
+                />
+              )}
+
+              {activeModule === 'cipa' && <CipaView data={dataset.cipa} />}
+
+              {activeModule === 'acidentes' && (
+                <AcidentesView
+                  data={dataset.acidentes}
+                  saving={saving}
+                  isModalOpen={createModalFor === 'acidentes'}
+                  onOpenCreate={() => setCreateModalFor('acidentes')}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRequestCreate={requestCreateAcidente}
+                />
+              )}
+
+              {activeModule === 'epi' && (
+                <EpiView
+                  data={dataset.epi}
+                  saving={saving}
+                  isModalOpen={createModalFor === 'epi'}
+                  onOpenCreate={() => setCreateModalFor('epi')}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRequestCreate={requestCreateEpi}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Explicit Confirmation Dialog for EVERY Spreadsheet Mutation */}
+      <ConfirmMutationModal
+        confirmation={pendingConfirm}
+        busy={saving}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={executeConfirmedMutation}
+      />
+
+      <OfflineIndicator />
+    </div>
+  );
+}

@@ -1,0 +1,325 @@
+import type { ModuleKey } from '../types/sst';
+
+export type MenuLogoKey = ModuleKey | 'sheets';
+
+interface ModuleLogoProps {
+  module: MenuLogoKey;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}
+
+const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'w-7 h-7',
+  md: 'w-11 h-11',
+  lg: 'w-12 h-12',
+};
+
+export const BRAND_LOGO_PATH =
+  '/assets/aistudio/WhatsApp_Image_2024-10-03_at_10.08.55_4ffabdb5.jpeg';
+
+export function ModuleLogo({ module, size = 'md', className = '' }: ModuleLogoProps) {
+  const dim = SIZE_CLASSES[size];
+  const baseClass = `${dim} shrink-0 ${className}`.trim();
+
+  switch (module) {
+    case 'overview':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#0D2630"
+            stroke="#14B8A6"
+            strokeOpacity="0.45"
+            strokeWidth="1.5"
+          />
+          <rect x="11" y="11" width="11" height="11" rx="2.5" fill="#2DD4BF" />
+          <rect x="26" y="11" width="11" height="7" rx="2" fill="#0F766E" stroke="#5EEAD4" strokeWidth="1.5" />
+          <rect x="11" y="26" width="11" height="11" rx="2.5" fill="#115E59" stroke="#2DD4BF" strokeWidth="1.5" />
+          <rect x="26" y="22" width="11" height="15" rx="2.5" fill="#14B8A6" fillOpacity="0.25" stroke="#2DD4BF" strokeWidth="1.5" />
+          <path d="M29 31.5L31.5 29L34 30.5" stroke="#99F6E4" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'manutencao':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#2B1B0E"
+            stroke="#F97316"
+            strokeOpacity="0.45"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="12"
+            fill="#F97316"
+            fillOpacity="0.14"
+            stroke="#FB923C"
+            strokeWidth="1.5"
+            strokeDasharray="4 3"
+          />
+          <path
+            d="M31.8 16.2C29.4 13.8 25.7 13.6 23.1 15.6L26.2 18.7L24.7 21.8L21.6 23.3L18.5 20.2C16.5 22.8 16.7 26.5 19.1 28.9C20.5 30.3 22.4 31 24.3 30.9L29.6 36.2C30.6 37.2 32.2 37.2 33.2 36.2L36.2 33.2C37.2 32.2 37.2 30.6 36.2 29.6L30.9 24.3C31 22.4 30.3 20.5 28.9 19.1"
+            fill="#FB923C"
+            fillOpacity="0.22"
+            stroke="#FDBA74"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M15 33L21.5 26.5"
+            stroke="#F97316"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <circle cx="31.5" cy="31.5" r="1.75" fill="#FED7AA" />
+        </svg>
+      );
+
+    case 'treinamentos':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#0C2238"
+            stroke="#38BDF8"
+            strokeOpacity="0.45"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M24 12L37 18.5L24 25L11 18.5L24 12Z"
+            fill="#38BDF8"
+            fillOpacity="0.28"
+            stroke="#7DD3FC"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16 21.5V29.5C16 31.8 19.6 34 24 34C28.4 34 32 31.8 32 29.5V21.5"
+            fill="#0284C7"
+            fillOpacity="0.25"
+            stroke="#38BDF8"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M36 19.5V28.5"
+            stroke="#7DD3FC"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="36" cy="30.5" r="2" fill="#38BDF8" />
+          <path
+            d="M21 28.5L23.2 30.7L27.5 26.4"
+            stroke="#BAE6FD"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'cipa':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#092920"
+            stroke="#10B981"
+            strokeOpacity="0.5"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="13.5"
+            fill="#10B981"
+            fillOpacity="0.16"
+            stroke="#34D399"
+            strokeWidth="1.75"
+          />
+          {/* Authentic Brazilian CIPA Green Cross Emblem */}
+          <path
+            d="M21 15H27V21H33V27H27V33H21V27H15V21H21V15Z"
+            fill="#34D399"
+            stroke="#A7F3D0"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'acidentes':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#2D1019"
+            stroke="#F43F5E"
+            strokeOpacity="0.5"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M24 11.5L37.5 34.5H10.5L24 11.5Z"
+            fill="#F43F5E"
+            fillOpacity="0.22"
+            stroke="#FB7185"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24 20V26.5"
+            stroke="#FECDD3"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <circle cx="24" cy="30.5" r="1.5" fill="#FECDD3" />
+        </svg>
+      );
+
+    case 'epi':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#28210B"
+            stroke="#EAB308"
+            strokeOpacity="0.5"
+            strokeWidth="1.5"
+          />
+          {/* Safety Hard Hat Emblem */}
+          <path
+            d="M13 28.5C13 21.6 17.9 16 24 16C30.1 16 35 21.6 35 28.5H13Z"
+            fill="#EAB308"
+            fillOpacity="0.26"
+            stroke="#FACC15"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M21.5 16V13.5C21.5 12.7 22.2 12 23 12H25C25.8 12 26.5 12.7 26.5 13.5V16"
+            fill="#FACC15"
+            stroke="#FEF08A"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M24 16V28.5"
+            stroke="#FDE047"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <rect
+            x="10"
+            y="28.5"
+            width="28"
+            height="4"
+            rx="2"
+            fill="#FACC15"
+            stroke="#FEF08A"
+            strokeWidth="1.2"
+          />
+        </svg>
+      );
+
+    case 'sheets':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#141C2F"
+            stroke="#94A3B8"
+            strokeOpacity="0.4"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="12"
+            y="12"
+            width="24"
+            height="24"
+            rx="3.5"
+            fill="#38BDF8"
+            fillOpacity="0.14"
+            stroke="#CBD5E1"
+            strokeWidth="1.6"
+          />
+          <path d="M12 19H36" stroke="#CBD5E1" strokeWidth="1.5" />
+          <path d="M12 27H36" stroke="#64748B" strokeWidth="1.2" />
+          <path d="M21 19V36" stroke="#64748B" strokeWidth="1.2" />
+          <circle cx="16.5" cy="15.5" r="1.2" fill="#2DD4BF" />
+        </svg>
+      );
+  }
+}

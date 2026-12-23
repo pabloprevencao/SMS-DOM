@@ -1,0 +1,6 @@
+{
+  "name": "Prevenção SST",
+  "description": "Painel integrado de Gestão de Segurança e Saúde do Trabalho (CIPA, Manutenção, Acidentes CAT, Treinamentos NR e EPI) sincronizado com Google Apps Script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
