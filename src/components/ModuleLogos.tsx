@@ -50,6 +50,40 @@ export function ModuleLogo({ module, size = 'md', className = '' }: ModuleLogoPr
         </svg>
       );
 
+    case 'diretoria':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#171936"
+            stroke="#818CF8"
+            strokeOpacity="0.52"
+            strokeWidth="1.5"
+          />
+          <rect x="11" y="25" width="5.5" height="11" rx="1.5" fill="#6366F1" fillOpacity="0.65" stroke="#A5B4FC" strokeWidth="1.2" />
+          <rect x="21.25" y="19" width="5.5" height="17" rx="1.5" fill="#818CF8" fillOpacity="0.8" stroke="#C7D2FE" strokeWidth="1.2" />
+          <rect x="31.5" y="13" width="5.5" height="23" rx="1.5" fill="#2DD4BF" fillOpacity="0.85" stroke="#99F6E4" strokeWidth="1.2" />
+          <path
+            d="M12 18L20 14L27 16L36 10.5"
+            stroke="#E0E7FF"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="36" cy="10.5" r="2" fill="#5EEAD4" />
+        </svg>
+      );
+
     case 'manutencao':
       return (
         <svg

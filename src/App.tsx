@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Menu,
   Plus,
+  Printer,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -47,11 +48,14 @@ import { CipaView } from './components/CipaView';
 import { AcidentesView } from './components/AcidentesView';
 import { EpiView } from './components/EpiView';
 import { BrigadistasView } from './components/BrigadistasView';
+import { DashboardDiretoriaView } from './components/DashboardDiretoriaView';
 import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { isDiretoriaModeFromSearch } from './utils/diretoriaHelpers';
 
 const NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'overview', label: 'Visão Geral' },
+  { key: 'diretoria', label: 'Dashboard Diretoria' },
   { key: 'manutencao', label: 'Manutenção' },
   { key: 'treinamentos', label: 'Treinamentos NR' },
   { key: 'cipa', label: 'CIPA (NR-5)' },
@@ -83,6 +87,10 @@ const MODULE_META: Record<
   overview: {
     title: 'Visão Geral',
     subtitle: 'Indicadores consolidados em tempo real das 6 planilhas de SST',
+  },
+  diretoria: {
+    title: 'Dashboard Diretoria',
+    subtitle: 'Painel executivo 100% somente leitura com gráficos consolidados, filtro global por filial e pontos de atenção',
   },
   manutencao: {
     title: 'Manutenção',
@@ -142,6 +150,9 @@ function emptyDataset(): SstDataset {
 }
 
 export default function App() {
+  const [isDiretoriaStandalone, setIsDiretoriaStandalone] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? isDiretoriaModeFromSearch(window.location.search) : false
+  );
   const [activeModule, setActiveModule] = useState<ModuleKey>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dataset, setDataset] = useState<SstDataset>(() => emptyDataset());
@@ -153,6 +164,21 @@ export default function App() {
 
   const [createModalFor, setCreateModalFor] = useState<ModuleKey | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
+
+  useEffect(() => {
+    const syncUrlMode = () => {
+      setIsDiretoriaStandalone(isDiretoriaModeFromSearch(window.location.search));
+    };
+    window.addEventListener('popstate', syncUrlMode);
+    return () => window.removeEventListener('popstate', syncUrlMode);
+  }, []);
+
+  const enterDiretoriaStandaloneMode = useCallback(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('modo', 'diretoria');
+    window.history.pushState({}, '', `${url.pathname}?${url.searchParams.toString()}`);
+    setIsDiretoriaStandalone(true);
+  }, []);
 
   const showNotice = useCallback((type: 'success' | 'error', text: string) => {
     setNotice({ type, text });
@@ -474,12 +500,150 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
+  // --- Standalone 100% Read-Only Executive Mode (?modo=diretoria) ---
+  if (isDiretoriaStandalone) {
+    const formattedLastSync = lastSyncAt
+      ? new Date(lastSyncAt).toLocaleString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : 'Carregando...';
+
+    return (
+      <div className="min-h-screen bg-[#0B1120] text-slate-100 flex flex-col">
+        <header className="no-print sticky top-0 z-30 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5">
+          <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="bg-white rounded-md px-2.5 py-1.5 flex items-center justify-center shrink-0">
+                <img
+                  src={BRAND_LOGO_PATH}
+                  alt="DOM Atacadista"
+                  referrerPolicy="no-referrer"
+                  className="h-7 w-auto object-contain select-none"
+                />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  DOM Atacadista — Painel Executivo de SST
+                </h1>
+                <p className="text-xs text-slate-400 font-mono tabular-nums mt-0.5">
+                  Última atualização: {formattedLastSync}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={loadData}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-200 bg-[#111827] border border-slate-700 rounded-md hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                Atualizar Dados
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-teal-400 hover:bg-teal-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                Exportar / Imprimir PDF
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+          {notice && notice.type === 'error' && (
+            <div
+              role="status"
+              className="no-print px-4 py-3 text-xs font-medium rounded-md border bg-rose-950/60 border-rose-800 text-rose-200 flex items-center justify-between gap-4"
+            >
+              <span>{notice.text}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Fechar aviso"
+                className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {permissionError && (
+            <div
+              role="alert"
+              className="no-print p-5 rounded-lg border border-amber-700/80 bg-amber-950/40 text-amber-100 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1.5 text-sm">
+                  <p className="font-semibold text-white">
+                    Permissão pendente no Google Apps Script (Erro 403)
+                  </p>
+                  <p className="text-xs text-amber-200/90 leading-relaxed">{permissionError}</p>
+                </div>
+              </div>
+              <div className="pl-8">
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-md cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Atualizar Dados
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="space-y-4" aria-label="Carregando Painel Executivo de SST">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-32 bg-[#111827] border border-slate-800 rounded-xl p-5 animate-pulse"
+                  >
+                    <div className="h-3 w-28 bg-slate-800 rounded" />
+                    <div className="h-8 w-20 bg-slate-800 rounded mt-4" />
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div className="h-80 bg-[#111827] border border-slate-800 rounded-xl p-5 animate-pulse" />
+                <div className="h-80 bg-[#111827] border border-slate-800 rounded-xl p-5 animate-pulse" />
+              </div>
+            </div>
+          ) : (
+            <DashboardDiretoriaView
+              dataset={dataset}
+              lastSyncAt={lastSyncAt}
+              isStandaloneMode
+            />
+          )}
+        </main>
+
+        <OfflineIndicator />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100 flex">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+          className="no-print fixed inset-0 z-40 bg-black/70 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -488,7 +652,7 @@ export default function App() {
       {/* Left Sidebar (264px) — Complete Menu for All Functions */}
       <aside
         aria-label="Menu principal de funções"
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-66 bg-[#0F172A] border-r border-slate-800/90 text-slate-200 flex flex-col shrink-0 transition-transform duration-200 ${
+        className={`no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-66 bg-[#0F172A] border-r border-slate-800/90 text-slate-200 flex flex-col shrink-0 transition-transform duration-200 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -593,7 +757,7 @@ export default function App() {
       {/* Main Workspace Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Bar Contract */}
-        <header className="sticky top-0 z-30 h-16 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="no-print sticky top-0 z-30 h-16 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -647,7 +811,7 @@ export default function App() {
 
         {/* Content Viewport */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div className="no-print flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
             <p className="text-sm text-slate-400">{currentMeta.subtitle}</p>
             {lastSyncAt && (
               <span className="text-xs font-mono tabular-nums text-slate-400 whitespace-nowrap">
@@ -732,6 +896,15 @@ export default function App() {
                   onNavigate={handleSelectNav}
                   onQuickAction={handleQuickAction}
                   onRecalcularTreinamentos={requestRecalcularTreinamentos}
+                />
+              )}
+
+              {activeModule === 'diretoria' && (
+                <DashboardDiretoriaView
+                  dataset={dataset}
+                  lastSyncAt={lastSyncAt}
+                  isStandaloneMode={false}
+                  onEnterStandaloneMode={enterDiretoriaStandaloneMode}
                 />
               )}
 

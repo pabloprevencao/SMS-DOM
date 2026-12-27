@@ -1,5 +1,6 @@
 export type ModuleKey =
   | 'overview'
+  | 'diretoria'
   | 'manutencao'
   | 'treinamentos'
   | 'cipa'

@@ -86,3 +86,97 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  #root > div {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-card {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+
+  .print-card h2,
+  .print-card h3,
+  .print-card strong,
+  .print-card td,
+  .print-card .text-white,
+  .print-card .text-slate-100,
+  .print-card .text-slate-200 {
+    color: #0f172a !important;
+  }
+
+  .print-card p,
+  .print-card th,
+  .print-card .text-slate-300,
+  .print-card .text-slate-400 {
+    color: #334155 !important;
+  }
+
+  .print-card .text-teal-300 {
+    color: #0f766e !important;
+  }
+
+  .print-card .text-emerald-300 {
+    color: #047857 !important;
+  }
+
+  .print-card .text-orange-300 {
+    color: #c2410c !important;
+  }
+
+  .print-card .text-rose-300,
+  .print-card .text-rose-400 {
+    color: #be123c !important;
+  }
+
+  .print-card .text-amber-300,
+  .print-card .text-amber-400 {
+    color: #b45309 !important;
+  }
+
+  .print-card thead tr {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .print-card tbody tr {
+    border-color: #e2e8f0 !important;
+  }
+
+  .diretoria-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .diretoria-charts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .recharts-cartesian-axis-tick-value {
+    fill: #334155 !important;
+  }
+}
+
