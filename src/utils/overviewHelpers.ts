@@ -5,6 +5,7 @@ import {
   parseCipaMeetings,
 } from './cipaHelpers';
 import { normalizeEpiRows, computeEpiStats } from './epiHelpers';
+import { computeBrigadistasStats } from './brigadistasHelpers';
 
 export interface OverviewMenuCardItem {
   key: ModuleKey;
@@ -12,7 +13,7 @@ export interface OverviewMenuCardItem {
   subtitle: string;
   primaryMetric: string;
   secondaryMetric: string;
-  accentTone: 'orange' | 'sky' | 'emerald' | 'rose' | 'amber';
+  accentTone: 'orange' | 'sky' | 'emerald' | 'rose' | 'amber' | 'red';
   actionLabel: string;
   quickCreateLabel?: string;
 }
@@ -41,6 +42,7 @@ export function buildOverviewMenuCards(
 
   const normalizedEpis = normalizeEpiRows(dataset.epi);
   const epiStats = computeEpiStats(normalizedEpis);
+  const brigadistasStats = computeBrigadistasStats(dataset.brigadistas);
 
   return [
     {
@@ -94,6 +96,16 @@ export function buildOverviewMenuCards(
       accentTone: 'amber',
       actionLabel: 'Consultar EPIs',
       quickCreateLabel: 'Cadastrar EPI',
+    },
+    {
+      key: 'brigadistas',
+      title: 'Brigadistas',
+      subtitle: 'Controle da brigada de incêndio por filial, validades e reciclagens',
+      primaryMetric: `${brigadistasStats.total} brigadistas`,
+      secondaryMetric: `${brigadistasStats.validos} válidos · ${brigadistasStats.aVencer} a vencer · ${brigadistasStats.vencidos} vencidos`,
+      accentTone: 'red',
+      actionLabel: 'Abrir Brigadistas',
+      quickCreateLabel: 'Novo Brigadista',
     },
   ];
 }

@@ -122,16 +122,19 @@ test('computeExecutiveSummary, isSafeHttpUrl, and exportToCsv work safely', () =
     cipa: { cronograma: [], calendario: [], alertas: [] },
     acidentes: { headers: [], registros: [], opcoesCadastro: [], calcDashboard: [] },
     epi: { headers: [], dados: [] },
+    brigadistas: [],
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: 0,
       manutencaoSheetName: 'Base_Manutencao',
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
+      brigadistasSheetName: 'Brigadistas',
     },
   };
   const summary = computeExecutiveSummary(dataset);
   assert.equal(summary.chamadosAbertos, 0);
+  assert.equal(summary.brigadistasTotal, 0);
   assert.equal(isSafeHttpUrl('https://drive.google.com/img.png'), true);
   assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
   const csv = exportToCsv(['A', 'B'], [['=1+1', -5]]);

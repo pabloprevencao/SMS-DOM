@@ -1,4 +1,5 @@
 import type {
+  BrigadistaFormInput,
   ManutencaoRecord,
   SstDataset,
   TreinamentoFormInput,
@@ -114,7 +115,14 @@ export async function fetchAllViaAppsScript(): Promise<SstDataset> {
 
     // Resilient fallback: load each module independently so a single sheet error
     // doesn't block the other 4 spreadsheets.
-    const keys = ['manutencao', 'treinamentos', 'cipa', 'acidentes', 'epi'] as const;
+    const keys = [
+      'manutencao',
+      'treinamentos',
+      'cipa',
+      'acidentes',
+      'epi',
+      'brigadistas',
+    ] as const;
     const settled = await Promise.allSettled(keys.map((k) => fetchSingleModule(k)));
 
     let anySucceeded = false;
@@ -242,5 +250,48 @@ export async function addEpiViaAppsScript(registro: Record<string, string>): Pro
 export async function recalcularTreinamentosViaAppsScript(): Promise<void> {
   await postAppsScript({
     action: 'recalcularTreinamentos',
+  });
+}
+
+export async function addBrigadistaViaAppsScript(
+  dados: BrigadistaFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'addBrigadista',
+    payload: {
+      filial: dados.filial,
+      nomeCompleto: dados.nomeCompleto,
+      setor: dados.setor,
+      funcao: dados.funcao,
+      dataTreinamento: dados.dataTreinamento,
+      validade: dados.validade,
+      statusValidade: dados.statusValidade,
+    },
+  });
+}
+
+export async function updateBrigadistaViaAppsScript(
+  rowNumber: number,
+  dados: BrigadistaFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'updateBrigadista',
+    payload: {
+      rowNumber,
+      filial: dados.filial,
+      nomeCompleto: dados.nomeCompleto,
+      setor: dados.setor,
+      funcao: dados.funcao,
+      dataTreinamento: dados.dataTreinamento,
+      validade: dados.validade,
+      statusValidade: dados.statusValidade,
+    },
+  });
+}
+
+export async function deleteBrigadistaViaAppsScript(rowNumber: number): Promise<void> {
+  await postAppsScript({
+    action: 'deleteBrigadista',
+    rowNumber,
   });
 }

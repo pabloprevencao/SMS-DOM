@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  BrigadistaFormInput,
+  BrigadistaRecord,
   ManutencaoRecord,
   ModuleKey,
   PendingConfirmation,
@@ -20,13 +22,16 @@ import type {
 import {
   AppsScriptPermissionError,
   addAcidenteViaAppsScript,
+  addBrigadistaViaAppsScript,
   addEpiViaAppsScript,
   addManutencaoViaAppsScript,
   createTreinamentosViaAppsScript,
+  deleteBrigadistaViaAppsScript,
   deleteTreinamentoViaAppsScript,
   fetchAllViaAppsScript,
   recalcularTreinamentosViaAppsScript,
   toggleSignedViaAppsScript,
+  updateBrigadistaViaAppsScript,
   updateManutencaoViaAppsScript,
   updateTreinamentoViaAppsScript,
 } from './services/appsScriptApi';
@@ -41,6 +46,7 @@ import { TreinamentosView } from './components/TreinamentosView';
 import { CipaView } from './components/CipaView';
 import { AcidentesView } from './components/AcidentesView';
 import { EpiView } from './components/EpiView';
+import { BrigadistasView } from './components/BrigadistasView';
 import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 
@@ -51,6 +57,7 @@ const NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'cipa', label: 'CIPA (NR-5)' },
   { key: 'acidentes', label: 'Acidentes (CAT)' },
   { key: 'epi', label: 'EPI por Função' },
+  { key: 'brigadistas', label: 'Brigadistas' },
 ];
 
 const QUICK_ACTIONS: { module: ModuleKey; label: string }[] = [
@@ -58,6 +65,7 @@ const QUICK_ACTIONS: { module: ModuleKey; label: string }[] = [
   { module: 'treinamentos', label: 'Cadastrar Treinamento' },
   { module: 'acidentes', label: 'Registrar CAT' },
   { module: 'epi', label: 'Cadastrar EPI' },
+  { module: 'brigadistas', label: 'Novo Brigadista' },
 ];
 
 const SPREADSHEET_LINKS: { key: SheetKey; label: string }[] = [
@@ -74,7 +82,7 @@ const MODULE_META: Record<
 > = {
   overview: {
     title: 'Visão Geral',
-    subtitle: 'Indicadores consolidados em tempo real das 5 planilhas de SST',
+    subtitle: 'Indicadores consolidados em tempo real das 6 planilhas de SST',
   },
   manutencao: {
     title: 'Manutenção',
@@ -100,6 +108,11 @@ const MODULE_META: Record<
     subtitle: 'Consulta por setor e cargo, catálogo pesquisável com cópia de CA e cadastro em EPI_por_Funcao',
     primaryActionLabel: 'Novo EPI',
   },
+  brigadistas: {
+    title: 'Brigadistas',
+    subtitle: 'Controle da brigada de incêndio por filial, validade de treinamento e status',
+    primaryActionLabel: 'Novo Brigadista',
+  },
 };
 
 function emptyDataset(): SstDataset {
@@ -116,12 +129,14 @@ function emptyDataset(): SstDataset {
     cipa: { cronograma: [], calendario: [], alertas: [] },
     acidentes: { headers: [], registros: [], opcoesCadastro: [], calcDashboard: [] },
     epi: { headers: [], dados: [] },
+    brigadistas: [],
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: null,
       manutencaoSheetName: 'Base_Manutencao',
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
+      brigadistasSheetName: 'Brigadistas',
     },
   };
 }
@@ -366,6 +381,64 @@ export default function App() {
         await addEpiViaAppsScript(dados);
         await loadData();
         showNotice('success', 'EPI cadastrado em EPI_por_Funcao.');
+      },
+    });
+  };
+
+  const requestCreateBrigadista = (data: BrigadistaFormInput) => {
+    const sheetName = dataset.meta.brigadistasSheetName || 'Brigadistas';
+    setPendingConfirm({
+      title: 'Confirmar cadastro de brigadista',
+      description: `Um novo registro será gravado na planilha ${sheetName}.`,
+      targetSheet: sheetName,
+      details: [
+        `Brigadista: ${data.nomeCompleto} (${data.filial})`,
+        `Função: ${data.funcao || '—'} · Validade: ${data.validade || '—'} (${data.statusValidade})`,
+      ],
+      confirmLabel: 'Gravar Brigadista',
+      onConfirm: async () => {
+        await addBrigadistaViaAppsScript(data);
+        await loadData();
+        showNotice('success', `Brigadista ${data.nomeCompleto} cadastrado com sucesso.`);
+      },
+    });
+  };
+
+  const requestUpdateBrigadista = (existing: BrigadistaRecord, data: BrigadistaFormInput) => {
+    const sheetName = dataset.meta.brigadistasSheetName || 'Brigadistas';
+    setPendingConfirm({
+      title: 'Confirmar edição de brigadista',
+      description: `A linha ${existing.rowNumber} da planilha ${sheetName} será atualizada.`,
+      targetSheet: `${sheetName} (linha ${existing.rowNumber})`,
+      details: [
+        `Brigadista: ${data.nomeCompleto} (${data.filial})`,
+        `Validade: ${data.validade || '—'} · Status: ${data.statusValidade}`,
+      ],
+      confirmLabel: 'Salvar Alteração',
+      onConfirm: async () => {
+        await updateBrigadistaViaAppsScript(existing.rowNumber, data);
+        await loadData();
+        showNotice('success', `Cadastro de ${data.nomeCompleto} atualizado na planilha.`);
+      },
+    });
+  };
+
+  const requestDeleteBrigadista = (record: BrigadistaRecord) => {
+    const sheetName = dataset.meta.brigadistasSheetName || 'Brigadistas';
+    setPendingConfirm({
+      title: 'Excluir brigadista?',
+      description: `Esta ação removerá permanentemente a linha ${record.rowNumber} da planilha ${sheetName}.`,
+      targetSheet: `${sheetName} (linha ${record.rowNumber})`,
+      details: [
+        `Brigadista: ${record.nomeCompleto}`,
+        `Filial: ${record.filial || '—'} · Função: ${record.funcao || '—'}`,
+      ],
+      destructive: true,
+      confirmLabel: 'Excluir Brigadista',
+      onConfirm: async () => {
+        await deleteBrigadistaViaAppsScript(record.rowNumber);
+        await loadData();
+        showNotice('success', `Brigadista ${record.nomeCompleto} excluído da planilha.`);
       },
     });
   };
@@ -712,6 +785,19 @@ export default function App() {
                   onOpenCreate={() => setCreateModalFor('epi')}
                   onCloseModal={() => setCreateModalFor(null)}
                   onRequestCreate={requestCreateEpi}
+                />
+              )}
+
+              {activeModule === 'brigadistas' && (
+                <BrigadistasView
+                  records={dataset.brigadistas}
+                  saving={saving}
+                  isModalOpen={createModalFor === 'brigadistas'}
+                  onOpenCreate={() => setCreateModalFor('brigadistas')}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRequestCreate={requestCreateBrigadista}
+                  onRequestUpdate={requestUpdateBrigadista}
+                  onRequestDelete={requestDeleteBrigadista}
                 />
               )}
             </>

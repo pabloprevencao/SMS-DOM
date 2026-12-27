@@ -348,6 +348,19 @@ export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
     return status !== 'concluído' && status !== 'concluido' && status !== 'resolvido';
   }).length;
 
+  let brigadistasValidos = 0;
+  let brigadistasAVencer = 0;
+  let brigadistasVencidos = 0;
+  for (const b of data.brigadistas || []) {
+    const st = String(b.statusValidade || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (st.includes('vencid') || st.includes('expirad')) brigadistasVencidos++;
+    else if (st.includes('vencer') || st.includes('30d')) brigadistasAVencer++;
+    else brigadistasValidos++;
+  }
+
   return {
     chamadosAbertos: abertos.length,
     chamadosAltaPrioridade: altaPrioridade.length,
@@ -363,6 +376,10 @@ export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
     diasAfastadosTotal,
     cipaAlertasAtivos,
     epiTotal: data.epi.dados.length,
+    brigadistasTotal: (data.brigadistas || []).length,
+    brigadistasValidos,
+    brigadistasAVencer,
+    brigadistasVencidos,
   };
 }
 

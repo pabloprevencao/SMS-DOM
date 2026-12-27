@@ -23,6 +23,7 @@ const ACCENT_METRIC_CLASSES: Record<OverviewMenuCardItem['accentTone'], string> 
   emerald: 'text-emerald-300',
   rose: 'text-rose-300',
   amber: 'text-yellow-300',
+  red: 'text-red-300',
 };
 
 const ACCENT_HOVER_CLASSES: Record<OverviewMenuCardItem['accentTone'], string> = {
@@ -31,6 +32,7 @@ const ACCENT_HOVER_CLASSES: Record<OverviewMenuCardItem['accentTone'], string> =
   emerald: 'hover:border-emerald-500/45',
   rose: 'hover:border-rose-500/45',
   amber: 'hover:border-yellow-500/45',
+  red: 'hover:border-red-500/45',
 };
 
 const QUICK_SHEETS: { key: SheetKey; label: string }[] = [
@@ -143,7 +145,7 @@ export function OverviewView({
               Central de Prevenção e SST
             </h2>
             <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-              Acesse diretamente todos os módulos operacionais de Segurança do Trabalho e acompanhe os indicadores sincronizados das 5 planilhas.
+              Acesse diretamente todos os módulos operacionais de Segurança do Trabalho e acompanhe os indicadores sincronizados das 6 planilhas.
             </p>
           </div>
         </div>
@@ -159,12 +161,17 @@ export function OverviewView({
             <p className="text-xs text-slate-400">Pendências Críticas</p>
             <p
               className={`text-2xl font-semibold font-mono tabular-nums mt-0.5 ${
-                summary.chamadosAltaPrioridade + summary.treinamentosVencidos > 0
+                summary.chamadosAltaPrioridade +
+                  summary.treinamentosVencidos +
+                  summary.brigadistasVencidos >
+                0
                   ? 'text-rose-400'
                   : 'text-emerald-400'
               }`}
             >
-              {summary.chamadosAltaPrioridade + summary.treinamentosVencidos}
+              {summary.chamadosAltaPrioridade +
+                summary.treinamentosVencidos +
+                summary.brigadistasVencidos}
             </p>
           </div>
         </div>
@@ -180,7 +187,7 @@ export function OverviewView({
             </p>
           </div>
           <span className="text-xs text-slate-400 font-mono tabular-nums">
-            5 módulos SST · 5 planilhas conectadas
+            6 módulos SST · 6 planilhas conectadas
           </span>
         </div>
 
@@ -236,27 +243,20 @@ export function OverviewView({
               </div>
             </article>
           ))}
+        </div>
 
-          {/* 6th Balanced Menu Card: Direct Access to Spreadsheets & NR Recalculation */}
-          <article className="bg-[#111827] border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors">
-            <div className="space-y-3.5">
-              <div className="flex items-center gap-3.5">
-                <ModuleLogo module="sheets" size="lg" />
-                <div className="min-w-0">
-                  <h3 className="text-base font-semibold text-white truncate">
-                    Planilhas & Ferramentas
-                  </h3>
-                  <p className="text-sm font-semibold font-mono tabular-nums text-slate-300 mt-0.5">
-                    5 bases sincronizadas
-                  </p>
-                </div>
+        {/* Utility Bar: Direct Access to Spreadsheets & NR Recalculation */}
+        <article className="bg-[#111827] border border-slate-800 hover:border-slate-700 rounded-xl p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <ModuleLogo module="sheets" size="md" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <h3 className="text-sm font-semibold text-white">Planilhas & Ferramentas</h3>
+                <span className="text-xs font-semibold font-mono tabular-nums text-slate-300">
+                  6 bases sincronizadas
+                </span>
               </div>
-
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Abra diretamente qualquer planilha oficial no Google Sheets ou recalcule as validades NR.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
                 {QUICK_SHEETS.map((sheet) => (
                   <a
                     key={sheet.key}
@@ -271,19 +271,19 @@ export function OverviewView({
                 ))}
               </div>
             </div>
+          </div>
 
-            <div className="pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={onRecalcularTreinamentos}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-400 hover:text-teal-300 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
-                Recalcular Validades NR
-              </button>
-            </div>
-          </article>
-        </div>
+          <div className="flex items-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-800/80 shrink-0">
+            <button
+              type="button"
+              onClick={onRecalcularTreinamentos}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:text-teal-200 bg-[#0F172A] hover:bg-slate-800 border border-slate-700/80 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+              Recalcular Validades NR
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* Executive KPI Strip */}
@@ -359,21 +359,21 @@ export function OverviewView({
           </div>
 
           <div className="p-5">
-            <p className="text-xs font-medium text-slate-400">CIPA (NR-5) e Catálogo EPI</p>
+            <p className="text-xs font-medium text-slate-400">CIPA (NR-5) e Brigadistas</p>
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <span className="text-3xl font-semibold tracking-tight text-white font-mono tabular-nums">
-                {summary.cipaAlertasAtivos}
+                {summary.brigadistasTotal}
               </span>
               <span className="text-xs font-medium text-slate-400 whitespace-nowrap">
-                alertas NR-5 ativos
+                brigadistas ativos
               </span>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 font-mono tabular-nums">
-              <span>{summary.epiTotal} itens EPI</span>
+              <span>{summary.cipaAlertasAtivos} alertas NR-5</span>
               <span aria-hidden="true" className="text-slate-600">
                 ·
               </span>
-              <span>{summary.treinamentosPendentesAssinatura} s/ assinatura</span>
+              <span>{summary.epiTotal} itens EPI</span>
             </div>
           </div>
         </div>

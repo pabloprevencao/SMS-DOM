@@ -4,7 +4,8 @@ export type ModuleKey =
   | 'treinamentos'
   | 'cipa'
   | 'acidentes'
-  | 'epi';
+  | 'epi'
+  | 'brigadistas';
 
 export type SheetKey = 'CIPA' | 'MANUTENCAO' | 'ACIDENTES' | 'TREINAMENTOS' | 'EPI';
 
@@ -80,6 +81,29 @@ export interface EpiData {
   dados: Record<string, string | number>[];
 }
 
+export type BrigadistaStatus = 'Válido' | 'A Vencer (30d)' | 'Vencido';
+
+export interface BrigadistaRecord {
+  rowNumber: number;
+  filial: string;
+  nomeCompleto: string;
+  setor: string;
+  funcao: string;
+  dataTreinamento: string;
+  validade: string;
+  statusValidade: string;
+}
+
+export interface BrigadistaFormInput {
+  filial: string;
+  nomeCompleto: string;
+  setor: string;
+  funcao: string;
+  dataTreinamento: string;
+  validade: string;
+  statusValidade: string;
+}
+
 export interface SheetTableBlock {
   sheetName: string;
   headers: string[];
@@ -101,6 +125,7 @@ export interface SheetMetadataMap {
   manutencaoSheetName: string;
   acidentesSheetName: string;
   epiSheetName: string;
+  brigadistasSheetName?: string;
 }
 
 export interface SstDataset {
@@ -110,6 +135,7 @@ export interface SstDataset {
   cipa: CipaData;
   acidentes: AcidentesData;
   epi: EpiData;
+  brigadistas: BrigadistaRecord[];
   meta: SheetMetadataMap;
 }
 
@@ -128,6 +154,10 @@ export interface ExecutiveSummary {
   diasAfastadosTotal: number;
   cipaAlertasAtivos: number;
   epiTotal: number;
+  brigadistasTotal: number;
+  brigadistasValidos: number;
+  brigadistasAVencer: number;
+  brigadistasVencidos: number;
 }
 
 export interface PendingConfirmation {

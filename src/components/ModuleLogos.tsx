@@ -284,6 +284,50 @@ export function ModuleLogo({ module, size = 'md', className = '' }: ModuleLogoPr
         </svg>
       );
 
+    case 'brigadistas':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#2B1114"
+            stroke="#EF4444"
+            strokeOpacity="0.52"
+            strokeWidth="1.5"
+          />
+          {/* Protective Shield Outline */}
+          <path
+            d="M24 9.5L35 13.8V23.4C35 30.3 30.3 35.8 24 38.2C17.7 35.8 13 30.3 13 23.4V13.8L24 9.5Z"
+            fill="#EF4444"
+            fillOpacity="0.16"
+            stroke="#F87171"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+          />
+          {/* Fire Brigade Flame */}
+          <path
+            d="M24.2 14.8C24.2 14.8 29.4 18.8 29.4 24.1C29.4 27.3 27 29.8 24 29.8C21 29.8 18.6 27.3 18.6 24.1C18.6 21.8 19.9 19.9 21.1 18.6C21.1 20.1 22 21.1 22.8 21.5C22.4 19.2 23.2 16.7 24.2 14.8Z"
+            fill="#F97316"
+            stroke="#FDBA74"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24 22.5C25.3 23.8 26 25.1 26 26.4C26 27.7 25.1 28.7 24 28.7C22.9 28.7 22 27.7 22 26.4C22 25.3 22.7 23.9 24 22.5Z"
+            fill="#FEF08A"
+          />
+        </svg>
+      );
+
     case 'sheets':
       return (
         <svg

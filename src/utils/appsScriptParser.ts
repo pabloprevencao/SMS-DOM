@@ -1,5 +1,6 @@
 import type {
   AcidentesData,
+  BrigadistaRecord,
   CipaData,
   EpiData,
   ManutencaoRecord,
@@ -164,6 +165,47 @@ function normalizeTreinamentos(raw: unknown): TreinamentoRecord[] {
   return results;
 }
 
+function normalizeBrigadistas(raw: unknown): BrigadistaRecord[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { rows?: unknown }).rows)
+      ? ((raw as { rows: unknown[] }).rows)
+      : [];
+
+  return arr
+    .map((entry, idx): BrigadistaRecord | null => {
+      if (!entry || typeof entry !== 'object') return null;
+      const r = entry as Record<string, unknown>;
+      const rowNumber = Number(r.rowNumber ?? r._row ?? r._rowNumber ?? idx + 2);
+      const filial = asStr(r.filial ?? r['Filial']);
+      const nomeCompleto = asStr(
+        r.nomeCompleto ?? r['Nome Completo'] ?? r['Nome'] ?? r['Colaborador']
+      );
+      const setor = asStr(r.setor ?? r['Setor']);
+      const funcao = asStr(r.funcao ?? r['Função'] ?? r['Funcao']);
+      const dataTreinamento = formatDateBr(
+        asStr(r.dataTreinamento ?? r['Data Treinamento'] ?? r['Data de Treinamento'])
+      );
+      const validade = formatDateBr(asStr(r.validade ?? r['Validade']));
+      const statusValidade =
+        asStr(r.statusValidade ?? r['Status Validade'] ?? r['Status']) || 'Válido';
+
+      if (!nomeCompleto && !filial) return null;
+
+      return {
+        rowNumber,
+        filial,
+        nomeCompleto,
+        setor,
+        funcao,
+        dataTreinamento,
+        validade,
+        statusValidade,
+      };
+    })
+    .filter((item): item is BrigadistaRecord => item !== null);
+}
+
 export function normalizeAppsScriptDataset(payload: unknown): SstDataset {
   const root =
     payload && typeof payload === 'object'
@@ -275,12 +317,14 @@ export function normalizeAppsScriptDataset(payload: unknown): SstDataset {
     cipa,
     acidentes,
     epi,
+    brigadistas: normalizeBrigadistas(obj.brigadistas),
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: null,
       manutencaoSheetName: 'Base_Manutencao',
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
+      brigadistasSheetName: 'Brigadistas',
     },
   };
 }
