@@ -9,10 +9,11 @@ import {
   Download,
   Kanban,
   Search,
+  ShieldCheck,
   Table2,
   X,
 } from 'lucide-react';
-import type { CipaData } from '../types/sst';
+import type { CipaData, EstabilidadeFormInput, EstabilidadeRecord } from '../types/sst';
 import {
   buildCipaMeetingsKanban,
   buildCipaProcessKanban,
@@ -25,12 +26,32 @@ import {
   type CipaProcessGroupMode,
   type CipaTone,
 } from '../utils/cipaHelpers';
+import { EstabilidadeTab } from './EstabilidadeTab';
+
+export type CipaViewTab =
+  | 'kanban_processo'
+  | 'kanban_reunioes'
+  | 'calendario'
+  | 'planilha'
+  | 'estabilidade';
 
 interface CipaViewProps {
   data: CipaData;
+  estabilidade?: EstabilidadeRecord[];
+  knownFiliais?: string[];
+  saving?: boolean;
+  activeTab?: CipaViewTab;
+  onActiveTabChange?: (tab: CipaViewTab) => void;
+  isModalOpen?: boolean;
+  onCloseModal?: () => void;
+  onRequestCreateEstabilidade?: (data: EstabilidadeFormInput) => void;
+  onRequestUpdateEstabilidade?: (
+    existing: EstabilidadeRecord,
+    data: EstabilidadeFormInput
+  ) => void;
+  onRequestDeleteEstabilidade?: (record: EstabilidadeRecord) => void;
 }
 
-type CipaViewTab = 'kanban_processo' | 'kanban_reunioes' | 'calendario' | 'planilha';
 type RawSheetTab = 'cronograma' | 'alertas';
 
 const LANE_STYLES: Record<
@@ -94,8 +115,25 @@ function escapeCsvCell(value: string | number | null | undefined): string {
   return str;
 }
 
-export function CipaView({ data }: CipaViewProps) {
-  const [activeTab, setActiveTab] = useState<CipaViewTab>('kanban_processo');
+export function CipaView({
+  data,
+  estabilidade = [],
+  knownFiliais = [],
+  saving = false,
+  activeTab: controlledActiveTab,
+  onActiveTabChange,
+  isModalOpen = false,
+  onCloseModal,
+  onRequestCreateEstabilidade,
+  onRequestUpdateEstabilidade,
+  onRequestDeleteEstabilidade,
+}: CipaViewProps) {
+  const [internalActiveTab, setInternalActiveTab] = useState<CipaViewTab>('kanban_processo');
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (tab: CipaViewTab) => {
+    setInternalActiveTab(tab);
+    onActiveTabChange?.(tab);
+  };
   const [groupMode, setGroupMode] = useState<CipaProcessGroupMode>('status');
   const [rawSheetTab, setRawSheetTab] = useState<RawSheetTab>('cronograma');
   const [search, setSearch] = useState('');
@@ -287,108 +325,110 @@ export function CipaView({ data }: CipaViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab('kanban_processo')}
-          className="text-left bg-[#111827] border border-slate-800 hover:border-slate-700 rounded-lg p-4 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Unidades NR-5</span>
-            <Kanban className="w-4 h-4 text-teal-400" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-white font-mono tabular-nums">
-              {kpis.unidadesTotal}
-            </span>
-            <span className="text-xs text-slate-400">
-              {kpis.emProcessoEleitoral > 0
-                ? `${kpis.emProcessoEleitoral} em processo`
-                : 'monitoradas'}
-            </span>
-          </div>
-        </button>
+      {/* KPI Summary Strip (for NR-5 Process / Meetings / Calendar / Raw tabs) */}
+      {activeTab !== 'estabilidade' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('kanban_processo')}
+            className="text-left bg-[#111827] border border-slate-800 hover:border-slate-700 rounded-lg p-4 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-400">Unidades NR-5</span>
+              <Kanban className="w-4 h-4 text-teal-400" aria-hidden="true" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-white font-mono tabular-nums">
+                {kpis.unidadesTotal}
+              </span>
+              <span className="text-xs text-slate-400">
+                {kpis.emProcessoEleitoral > 0
+                  ? `${kpis.emProcessoEleitoral} em processo`
+                  : 'monitoradas'}
+              </span>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('kanban_processo');
-            setGroupMode('status');
-          }}
-          className="text-left bg-[#111827] border border-slate-800 hover:border-rose-500/40 rounded-lg p-4 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Alertas Críticos NR-5</span>
-            <AlertTriangle
-              className={`w-4 h-4 ${kpis.alertasUrgentes > 0 ? 'text-rose-400' : 'text-slate-500'}`}
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span
-              className={`text-2xl font-bold font-mono tabular-nums ${
-                kpis.alertasUrgentes > 0 ? 'text-rose-400' : 'text-emerald-400'
-              }`}
-            >
-              {kpis.alertasUrgentes}
-            </span>
-            <span className="text-xs text-slate-400">preparar edital / convocação</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('kanban_processo');
+              setGroupMode('status');
+            }}
+            className="text-left bg-[#111827] border border-slate-800 hover:border-rose-500/40 rounded-lg p-4 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-400">Alertas Críticos NR-5</span>
+              <AlertTriangle
+                className={`w-4 h-4 ${kpis.alertasUrgentes > 0 ? 'text-rose-400' : 'text-slate-500'}`}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span
+                className={`text-2xl font-bold font-mono tabular-nums ${
+                  kpis.alertasUrgentes > 0 ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {kpis.alertasUrgentes}
+              </span>
+              <span className="text-xs text-slate-400">preparar edital / convocação</span>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('kanban_reunioes')}
-          className="text-left bg-[#111827] border border-slate-800 hover:border-amber-500/40 rounded-lg p-4 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Reuniões Próximas (≤15d)</span>
-            <Clock className="w-4 h-4 text-amber-400" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-amber-400 font-mono tabular-nums">
-              {kpis.reunioesProximas}
-            </span>
-            <span className="text-xs text-slate-400">
-              {kpis.reunioesAtrasadas > 0
-                ? `+ ${kpis.reunioesAtrasadas} atrasadas`
-                : 'no alerta de calendário'}
-            </span>
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('kanban_reunioes')}
+            className="text-left bg-[#111827] border border-slate-800 hover:border-amber-500/40 rounded-lg p-4 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-400">Reuniões Próximas (≤15d)</span>
+              <Clock className="w-4 h-4 text-amber-400" aria-hidden="true" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-amber-400 font-mono tabular-nums">
+                {kpis.reunioesProximas}
+              </span>
+              <span className="text-xs text-slate-400">
+                {kpis.reunioesAtrasadas > 0
+                  ? `+ ${kpis.reunioesAtrasadas} atrasadas`
+                  : 'no alerta de calendário'}
+              </span>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('kanban_reunioes')}
-          className="text-left bg-[#111827] border border-slate-800 hover:border-emerald-500/40 rounded-lg p-4 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Reuniões Realizadas</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold text-emerald-400 font-mono tabular-nums">
-              {kpis.reunioesConcluidas}
-              <span className="text-sm font-normal text-slate-500">/{kpis.reunioesTotal}</span>
-            </span>
-            <span className="text-xs font-mono tabular-nums text-emerald-300">
-              {meetingsProgressPct}%
-            </span>
-          </div>
-          <div className="mt-2 h-1.5 w-full bg-slate-800 rounded overflow-hidden">
-            <div
-              className="h-full bg-emerald-400 transition-all"
-              style={{ width: `${meetingsProgressPct}%` }}
-            />
-          </div>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('kanban_reunioes')}
+            className="text-left bg-[#111827] border border-slate-800 hover:border-emerald-500/40 rounded-lg p-4 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-400">Reuniões Realizadas</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold text-emerald-400 font-mono tabular-nums">
+                {kpis.reunioesConcluidas}
+                <span className="text-sm font-normal text-slate-500">/{kpis.reunioesTotal}</span>
+              </span>
+              <span className="text-xs font-mono tabular-nums text-emerald-300">
+                {meetingsProgressPct}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full bg-slate-800 rounded overflow-hidden">
+              <div
+                className="h-full bg-emerald-400 transition-all"
+                style={{ width: `${meetingsProgressPct}%` }}
+              />
+            </div>
+          </button>
+        </div>
+      )}
 
       {/* Sub-navigation + Filters */}
       <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
         <div
-          className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#111827] border border-slate-800 rounded-md self-start"
+          className="flex flex-nowrap items-center gap-1 p-1 bg-[#111827] border border-slate-800 rounded-md self-start max-w-full overflow-x-auto scroll-smooth"
           role="tablist"
           aria-label="Visualizações do módulo CIPA NR-5"
         >
@@ -414,6 +454,11 @@ export function CipaView({ data }: CipaViewProps) {
                 label: 'Planilha',
                 icon: Table2,
               },
+              {
+                key: 'estabilidade',
+                label: `Estabilidade (${estabilidade.length})`,
+                icon: ShieldCheck,
+              },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -424,62 +469,89 @@ export function CipaView({ data }: CipaViewProps) {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap font-mono tabular-nums cursor-pointer ${
+                onClick={(e) => {
+                  setActiveTab(tab.key);
+                  e.currentTarget.scrollIntoView({
+                    behavior: 'smooth',
+                    inline: 'center',
+                    block: 'nearest',
+                  });
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 font-mono tabular-nums cursor-pointer ${
                   active
                     ? 'bg-teal-500/15 text-teal-300 border border-teal-500/30'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 {tab.label}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[200px] sm:flex-none sm:w-64">
-            <Search
-              className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar unidade, etapa ou alerta"
-              aria-label="Buscar registros da CIPA"
-              className="w-full pl-9 pr-3 py-2 text-sm bg-[#111827] border border-slate-800 rounded-md text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
-            />
-          </div>
+        {activeTab !== 'estabilidade' && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px] sm:flex-none sm:w-64">
+              <Search
+                className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar unidade, etapa ou alerta"
+                aria-label="Buscar registros da CIPA"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#111827] border border-slate-800 rounded-md text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+              />
+            </div>
 
-          {allUnidades.length > 0 && (
-            <select
-              value={unidadeFilter}
-              onChange={(e) => setUnidadeFilter(e.target.value)}
-              aria-label="Filtrar CIPA por unidade"
-              className="px-3 py-2 text-sm bg-[#111827] border border-slate-800 rounded-md text-slate-200 focus:outline-none focus:border-teal-500"
+            {allUnidades.length > 0 && (
+              <select
+                value={unidadeFilter}
+                onChange={(e) => setUnidadeFilter(e.target.value)}
+                aria-label="Filtrar CIPA por unidade"
+                className="px-3 py-2 text-sm bg-[#111827] border border-slate-800 rounded-md text-slate-200 focus:outline-none focus:border-teal-500"
+              >
+                <option value="Todas">Todas as unidades ({allUnidades.length})</option>
+                {allUnidades.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#111827] border border-slate-800 hover:border-slate-700 text-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
             >
-              <option value="Todas">Todas as unidades ({allUnidades.length})</option>
-              {allUnidades.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#111827] border border-slate-800 hover:border-slate-700 text-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
-            Exportar CSV
-          </button>
-        </div>
+              <Download className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+              Exportar CSV
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* TAB 5: ESTABILIDADE CIPA */}
+      {activeTab === 'estabilidade' && (
+        <div role="tabpanel" aria-label="Controle de Estabilidade CIPA">
+          <EstabilidadeTab
+            records={estabilidade}
+            knownFiliais={knownFiliais}
+            saving={saving}
+            isModalOpen={isModalOpen}
+            onCloseModal={onCloseModal}
+            onRequestCreate={(payload) => onRequestCreateEstabilidade?.(payload)}
+            onRequestUpdate={(existing, payload) =>
+              onRequestUpdateEstabilidade?.(existing, payload)
+            }
+            onRequestDelete={(record) => onRequestDeleteEstabilidade?.(record)}
+          />
+        </div>
+      )}
 
       {/* TAB 1: KANBAN PROCESSO NR-5 */}
       {activeTab === 'kanban_processo' && (

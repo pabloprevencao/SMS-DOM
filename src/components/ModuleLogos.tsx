@@ -362,6 +362,71 @@ export function ModuleLogo({ module, size = 'md', className = '' }: ModuleLogoPr
         </svg>
       );
 
+    case 'nr23':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#2A0F12"
+            stroke="#DC2626"
+            strokeOpacity="0.55"
+            strokeWidth="1.5"
+          />
+          {/* Extinguisher Cylinder */}
+          <rect
+            x="18"
+            y="18"
+            width="13"
+            height="19.5"
+            rx="4"
+            fill="#DC2626"
+            fillOpacity="0.88"
+            stroke="#FCA5A5"
+            strokeWidth="1.5"
+          />
+          {/* Label Stripe */}
+          <rect x="20.5" y="24" width="8" height="6" rx="1" fill="#FEF2F2" fillOpacity="0.88" />
+          {/* Valve & Handle */}
+          <path
+            d="M21.5 18V14.5H27.5V18"
+            stroke="#E2E8F0"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24.5 14.5L32.5 11.5"
+            stroke="#F8FAFC"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          {/* Hose & Nozzle */}
+          <path
+            d="M21.5 15.5H16C14.3 15.5 13 16.8 13 18.5V26.5"
+            stroke="#CBD5E1"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+          <path
+            d="M11 26.5H15L14 31H12L11 26.5Z"
+            fill="#F97316"
+            stroke="#FED7AA"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
     case 'sheets':
       return (
         <svg

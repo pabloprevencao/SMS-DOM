@@ -120,9 +120,12 @@ test('computeExecutiveSummary, isSafeHttpUrl, and exportToCsv work safely', () =
       kanbanSst: { sheetName: 'Kanban de Treinamentos de SST', headers: [], rows: [] },
     },
     cipa: { cronograma: [], calendario: [], alertas: [] },
+    estabilidade: [],
     acidentes: { headers: [], registros: [], opcoesCadastro: [], calcDashboard: [] },
     epi: { headers: [], dados: [] },
     brigadistas: [],
+    extintores: [],
+    hidrantes: [],
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: 0,
@@ -130,11 +133,15 @@ test('computeExecutiveSummary, isSafeHttpUrl, and exportToCsv work safely', () =
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
       brigadistasSheetName: 'Brigadistas',
+      extintoresSheetName: 'Extintores',
+      hidrantesSheetName: 'Hidrantes',
     },
   };
   const summary = computeExecutiveSummary(dataset);
   assert.equal(summary.chamadosAbertos, 0);
   assert.equal(summary.brigadistasTotal, 0);
+  assert.equal(summary.extintoresTotal, 0);
+  assert.equal(summary.hidrantesTotal, 0);
   assert.equal(isSafeHttpUrl('https://drive.google.com/img.png'), true);
   assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
   const csv = exportToCsv(['A', 'B'], [['=1+1', -5]]);

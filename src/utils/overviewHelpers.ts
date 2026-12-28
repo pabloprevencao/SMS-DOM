@@ -6,6 +6,7 @@ import {
 } from './cipaHelpers';
 import { normalizeEpiRows, computeEpiStats } from './epiHelpers';
 import { computeBrigadistasStats } from './brigadistasHelpers';
+import { computeExtintoresStats, computeHidrantesStats } from './nr23Helpers';
 
 export interface OverviewMenuCardItem {
   key: ModuleKey;
@@ -16,6 +17,7 @@ export interface OverviewMenuCardItem {
   accentTone: 'orange' | 'sky' | 'emerald' | 'rose' | 'amber' | 'red';
   actionLabel: string;
   quickCreateLabel?: string;
+  secondaryActionLabel?: string;
 }
 
 export interface OverviewCipaHighlight {
@@ -43,8 +45,40 @@ export function buildOverviewMenuCards(
   const normalizedEpis = normalizeEpiRows(dataset.epi);
   const epiStats = computeEpiStats(normalizedEpis);
   const brigadistasStats = computeBrigadistasStats(dataset.brigadistas);
+  const extintoresStats = computeExtintoresStats(dataset.extintores);
+  const hidrantesStats = computeHidrantesStats(dataset.hidrantes || []);
 
   return [
+    {
+      key: 'acidentes',
+      title: 'Acidentes (CAT)',
+      subtitle: 'Controle de ocorrências, afastamentos e indicadores de segurança',
+      primaryMetric: `${summary.acidentesTotal} registros`,
+      secondaryMetric: `${summary.acidentesComAfastamento} c/ afastamento · ${summary.diasAfastadosTotal} dias`,
+      accentTone: 'rose',
+      actionLabel: 'Abrir Acidentes',
+      quickCreateLabel: 'Registrar CAT',
+    },
+    {
+      key: 'cipa',
+      title: 'CIPA (NR-5)',
+      subtitle: 'Kanban do processo eleitoral, reuniões mensais e calendário anual',
+      primaryMetric: `${cipaKpis.unidadesTotal} unidades`,
+      secondaryMetric: `${cipaKpis.alertasUrgentes} alertas NR-5 · ${cipaKpis.reunioesProximas} reuniões próximas`,
+      accentTone: 'emerald',
+      actionLabel: 'Abrir Kanban CIPA',
+      secondaryActionLabel: 'Estabilidade',
+    },
+    {
+      key: 'epi',
+      title: 'EPI por Função',
+      subtitle: 'Consulta rápida por setor e cargo com catálogo completo de EPIs',
+      primaryMetric: `${epiStats.uniqueEpis.length} EPIs`,
+      secondaryMetric: `${epiStats.setores.length} setores · ${epiStats.cargos.length} cargos`,
+      accentTone: 'amber',
+      actionLabel: 'Consultar EPIs',
+      quickCreateLabel: 'Cadastrar EPI',
+    },
     {
       key: 'manutencao',
       title: 'Manutenção',
@@ -59,6 +93,16 @@ export function buildOverviewMenuCards(
       quickCreateLabel: 'Novo Chamado',
     },
     {
+      key: 'nr23',
+      title: 'NR-23 / Incêndio',
+      subtitle: 'Extintores, Hidrantes e Brigadistas',
+      primaryMetric: `${extintoresStats.total} ext. · ${hidrantesStats.total} hid. · ${brigadistasStats.total} brig.`,
+      secondaryMetric: `${extintoresStats.validos + hidrantesStats.validos + brigadistasStats.validos} válidos · ${extintoresStats.aVencer + hidrantesStats.aVencer + brigadistasStats.aVencer} a vencer · ${extintoresStats.vencidos + hidrantesStats.vencidos + brigadistasStats.vencidos} vencidos`,
+      accentTone: 'red',
+      actionLabel: 'Abrir NR-23',
+      quickCreateLabel: 'Novo Extintor',
+    },
+    {
       key: 'treinamentos',
       title: 'Treinamentos NR',
       subtitle: 'Matriz obrigatória, faltantes por colaborador e Kanban SST',
@@ -67,45 +111,6 @@ export function buildOverviewMenuCards(
       accentTone: 'sky',
       actionLabel: 'Abrir Treinamentos',
       quickCreateLabel: 'Cadastrar',
-    },
-    {
-      key: 'cipa',
-      title: 'CIPA (NR-5)',
-      subtitle: 'Kanban do processo eleitoral, reuniões mensais e calendário anual',
-      primaryMetric: `${cipaKpis.unidadesTotal} unidades`,
-      secondaryMetric: `${cipaKpis.alertasUrgentes} alertas NR-5 · ${cipaKpis.reunioesProximas} reuniões próximas`,
-      accentTone: 'emerald',
-      actionLabel: 'Abrir Kanban CIPA',
-    },
-    {
-      key: 'acidentes',
-      title: 'Acidentes (CAT)',
-      subtitle: 'Controle de ocorrências, afastamentos e indicadores de segurança',
-      primaryMetric: `${summary.acidentesTotal} registros`,
-      secondaryMetric: `${summary.acidentesComAfastamento} c/ afastamento · ${summary.diasAfastadosTotal} dias`,
-      accentTone: 'rose',
-      actionLabel: 'Abrir Acidentes',
-      quickCreateLabel: 'Registrar CAT',
-    },
-    {
-      key: 'epi',
-      title: 'EPI por Função',
-      subtitle: 'Consulta rápida por setor e cargo com catálogo completo de EPIs',
-      primaryMetric: `${epiStats.uniqueEpis.length} EPIs`,
-      secondaryMetric: `${epiStats.setores.length} setores · ${epiStats.cargos.length} cargos`,
-      accentTone: 'amber',
-      actionLabel: 'Consultar EPIs',
-      quickCreateLabel: 'Cadastrar EPI',
-    },
-    {
-      key: 'brigadistas',
-      title: 'Brigadistas',
-      subtitle: 'Controle da brigada de incêndio por filial, validades e reciclagens',
-      primaryMetric: `${brigadistasStats.total} brigadistas`,
-      secondaryMetric: `${brigadistasStats.validos} válidos · ${brigadistasStats.aVencer} a vencer · ${brigadistasStats.vencidos} vencidos`,
-      accentTone: 'red',
-      actionLabel: 'Abrir Brigadistas',
-      quickCreateLabel: 'Novo Brigadista',
     },
   ];
 }

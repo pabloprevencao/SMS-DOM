@@ -91,6 +91,52 @@ const SAMPLE_DATASET: SstDataset = {
       statusValidade: 'Vencido',
     },
   ],
+  extintores: [
+    {
+      rowNumber: 2,
+      idExtintor: 'EXT-001',
+      filial: 'Campo Grande',
+      localizacao: 'Corredor Central',
+      tipo: 'PQS ABC',
+      capacidade: '6 kg',
+      ultimaRecarga: '15/06/2026',
+      validadeRecarga: '15/06/2027',
+      validadeTesteHidrostatico: '15/06/2031',
+      statusInspecao: 'OK',
+      statusValidade: 'Válido',
+      observacoes: '',
+    },
+    {
+      rowNumber: 3,
+      idExtintor: 'EXT-002',
+      filial: 'Realengo',
+      localizacao: 'Depósito',
+      tipo: 'CO2',
+      capacidade: '6 kg',
+      ultimaRecarga: '15/01/2026',
+      validadeRecarga: '15/01/2027',
+      validadeTesteHidrostatico: '15/01/2031',
+      statusInspecao: 'OK',
+      statusValidade: 'A Vencer (30d)',
+      observacoes: '',
+    },
+    {
+      rowNumber: 4,
+      idExtintor: 'EXT-003',
+      filial: 'Bangu',
+      localizacao: 'Açougue',
+      tipo: 'Água',
+      capacidade: '10 L',
+      ultimaRecarga: '10/11/2025',
+      validadeRecarga: '10/11/2026',
+      validadeTesteHidrostatico: '10/11/2030',
+      statusInspecao: 'Vencido',
+      statusValidade: 'Vencido',
+      observacoes: 'Trocar urgente',
+    },
+  ],
+  hidrantes: [],
+  estabilidade: [],
   meta: {
     treinamentosSheetName: 'Base_Treinamentos',
     treinamentosSheetId: 0,
@@ -98,6 +144,8 @@ const SAMPLE_DATASET: SstDataset = {
     acidentesSheetName: 'Base_Controle_CAT',
     epiSheetName: 'EPI',
     brigadistasSheetName: 'Brigadistas',
+    extintoresSheetName: 'Extintores',
+    hidrantesSheetName: 'Hidrantes',
   },
 };
 
@@ -120,24 +168,32 @@ const SAMPLE_SUMMARY: ExecutiveSummary = {
   brigadistasValidos: 1,
   brigadistasAVencer: 1,
   brigadistasVencidos: 1,
+  extintoresTotal: 3,
+  extintoresValidos: 1,
+  extintoresAVencer: 1,
+  extintoresVencidos: 1,
+  extintoresAvaria: 1,
 };
 
-test('buildOverviewMenuCards returns all 6 operational modules with live metrics', () => {
+test('buildOverviewMenuCards returns all 6 operational modules in alphabetical order with unified NR-23 metrics', () => {
   const cards = buildOverviewMenuCards(SAMPLE_DATASET, SAMPLE_SUMMARY);
   assert.equal(cards.length, 6);
   assert.deepEqual(
     cards.map((c) => c.key),
-    ['manutencao', 'treinamentos', 'cipa', 'acidentes', 'epi', 'brigadistas']
+    ['acidentes', 'cipa', 'epi', 'manutencao', 'nr23', 'treinamentos']
   );
 
-  assert.equal(cards[0].primaryMetric, '14 abertos');
-  assert.equal(cards[1].primaryMetric, '80% em dia');
-  assert.equal(cards[2].primaryMetric, '2 unidades');
-  assert.match(cards[2].secondaryMetric, /1 alertas NR-5/);
-  assert.equal(cards[3].primaryMetric, '3 registros');
-  assert.equal(cards[4].primaryMetric, '2 EPIs');
-  assert.equal(cards[5].primaryMetric, '3 brigadistas');
-  assert.equal(cards[5].secondaryMetric, '1 válidos · 1 a vencer · 1 vencidos');
+  assert.equal(cards[0].primaryMetric, '3 registros');
+  assert.equal(cards[1].primaryMetric, '2 unidades');
+  assert.match(cards[1].secondaryMetric, /1 alertas NR-5/);
+  assert.equal(cards[1].secondaryActionLabel, 'Estabilidade');
+  assert.equal(cards[2].primaryMetric, '2 EPIs');
+  assert.equal(cards[3].primaryMetric, '14 abertos');
+  assert.equal(cards[4].title, 'NR-23 / Incêndio');
+  assert.equal(cards[4].subtitle, 'Extintores, Hidrantes e Brigadistas');
+  assert.equal(cards[4].primaryMetric, '3 ext. · 0 hid. · 3 brig.');
+  assert.equal(cards[4].secondaryMetric, '2 válidos · 2 a vencer · 2 vencidos');
+  assert.equal(cards[5].primaryMetric, '80% em dia');
 });
 
 test('buildOverviewCipaHighlights surfaces urgent NR-5 processes and upcoming meetings', () => {

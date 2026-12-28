@@ -12,6 +12,12 @@ import {
 import type {
   BrigadistaFormInput,
   BrigadistaRecord,
+  EstabilidadeFormInput,
+  EstabilidadeRecord,
+  ExtintorFormInput,
+  ExtintorRecord,
+  HidranteFormInput,
+  HidranteRecord,
   ManutencaoRecord,
   ModuleKey,
   PendingConfirmation,
@@ -25,14 +31,23 @@ import {
   addAcidenteViaAppsScript,
   addBrigadistaViaAppsScript,
   addEpiViaAppsScript,
+  addEstabilidadeViaAppsScript,
+  addExtintorViaAppsScript,
+  addHidranteViaAppsScript,
   addManutencaoViaAppsScript,
   createTreinamentosViaAppsScript,
   deleteBrigadistaViaAppsScript,
+  deleteEstabilidadeViaAppsScript,
+  deleteExtintorViaAppsScript,
+  deleteHidranteViaAppsScript,
   deleteTreinamentoViaAppsScript,
   fetchAllViaAppsScript,
   recalcularTreinamentosViaAppsScript,
   toggleSignedViaAppsScript,
   updateBrigadistaViaAppsScript,
+  updateEstabilidadeViaAppsScript,
+  updateExtintorViaAppsScript,
+  updateHidranteViaAppsScript,
   updateManutencaoViaAppsScript,
   updateTreinamentoViaAppsScript,
 } from './services/appsScriptApi';
@@ -44,10 +59,10 @@ import { ConfirmMutationModal } from './components/ConfirmMutationModal';
 import { OverviewView } from './components/OverviewView';
 import { ManutencaoView } from './components/ManutencaoView';
 import { TreinamentosView } from './components/TreinamentosView';
-import { CipaView } from './components/CipaView';
+import { CipaView, type CipaViewTab } from './components/CipaView';
 import { AcidentesView } from './components/AcidentesView';
 import { EpiView } from './components/EpiView';
-import { BrigadistasView } from './components/BrigadistasView';
+import { Nr23View, type Nr23Tab } from './components/Nr23View';
 import { DashboardDiretoriaView } from './components/DashboardDiretoriaView';
 import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -56,20 +71,28 @@ import { isDiretoriaModeFromSearch } from './utils/diretoriaHelpers';
 const NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'overview', label: 'Visão Geral' },
   { key: 'diretoria', label: 'Dashboard Diretoria' },
-  { key: 'manutencao', label: 'Manutenção' },
-  { key: 'treinamentos', label: 'Treinamentos NR' },
-  { key: 'cipa', label: 'CIPA (NR-5)' },
   { key: 'acidentes', label: 'Acidentes (CAT)' },
+  { key: 'cipa', label: 'CIPA (NR-5)' },
   { key: 'epi', label: 'EPI por Função' },
-  { key: 'brigadistas', label: 'Brigadistas' },
+  { key: 'manutencao', label: 'Manutenção' },
+  { key: 'nr23', label: 'NR-23 / Incêndio' },
+  { key: 'treinamentos', label: 'Treinamentos NR' },
 ];
 
-const QUICK_ACTIONS: { module: ModuleKey; label: string }[] = [
+const QUICK_ACTIONS: {
+  module: ModuleKey;
+  label: string;
+  nr23Tab?: Nr23Tab;
+  cipaTab?: CipaViewTab;
+}[] = [
   { module: 'manutencao', label: 'Novo Chamado' },
   { module: 'treinamentos', label: 'Cadastrar Treinamento' },
+  { module: 'cipa', label: 'Novo Membro CIPA', cipaTab: 'estabilidade' },
   { module: 'acidentes', label: 'Registrar CAT' },
   { module: 'epi', label: 'Cadastrar EPI' },
-  { module: 'brigadistas', label: 'Novo Brigadista' },
+  { module: 'nr23', label: 'Novo Extintor', nr23Tab: 'extintores' },
+  { module: 'nr23', label: 'Novo Hidrante', nr23Tab: 'hidrantes' },
+  { module: 'nr23', label: 'Novo Brigadista', nr23Tab: 'brigadistas' },
 ];
 
 const SPREADSHEET_LINKS: { key: SheetKey; label: string }[] = [
@@ -86,7 +109,7 @@ const MODULE_META: Record<
 > = {
   overview: {
     title: 'Visão Geral',
-    subtitle: 'Indicadores consolidados em tempo real das 6 planilhas de SST',
+    subtitle: 'Indicadores consolidados em tempo real das planilhas de SST',
   },
   diretoria: {
     title: 'Dashboard Diretoria',
@@ -104,7 +127,7 @@ const MODULE_META: Record<
   },
   cipa: {
     title: 'CIPA (NR-5)',
-    subtitle: 'Kanban do processo eleitoral NR-5, Kanban de reuniões e calendário anual das unidades',
+    subtitle: 'Kanban do processo eleitoral NR-5, reuniões, calendário anual e controle de estabilidade',
   },
   acidentes: {
     title: 'Acidentes (CAT)',
@@ -117,9 +140,14 @@ const MODULE_META: Record<
     primaryActionLabel: 'Novo EPI',
   },
   brigadistas: {
-    title: 'Brigadistas',
-    subtitle: 'Controle da brigada de incêndio por filial, validade de treinamento e status',
+    title: 'NR-23 / Incêndio',
+    subtitle: 'Extintores, Hidrantes e Brigadistas',
     primaryActionLabel: 'Novo Brigadista',
+  },
+  nr23: {
+    title: 'NR-23 / Incêndio',
+    subtitle: 'Extintores, Hidrantes e Brigadistas — controle integrado de proteção contra incêndios',
+    primaryActionLabel: 'Novo Extintor',
   },
 };
 
@@ -135,9 +163,12 @@ function emptyDataset(): SstDataset {
       kanbanSst: { sheetName: 'Kanban de Treinamentos de SST', headers: [], rows: [] },
     },
     cipa: { cronograma: [], calendario: [], alertas: [] },
+    estabilidade: [],
     acidentes: { headers: [], registros: [], opcoesCadastro: [], calcDashboard: [] },
     epi: { headers: [], dados: [] },
     brigadistas: [],
+    extintores: [],
+    hidrantes: [],
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: null,
@@ -145,6 +176,9 @@ function emptyDataset(): SstDataset {
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
       brigadistasSheetName: 'Brigadistas',
+      extintoresSheetName: 'Extintores',
+      hidrantesSheetName: 'Hidrantes',
+      estabilidadeSheetName: 'Estabilidade CIPA',
     },
   };
 }
@@ -154,6 +188,8 @@ export default function App() {
     typeof window !== 'undefined' ? isDiretoriaModeFromSearch(window.location.search) : false
   );
   const [activeModule, setActiveModule] = useState<ModuleKey>('overview');
+  const [nr23ActiveTab, setNr23ActiveTab] = useState<Nr23Tab>('extintores');
+  const [cipaActiveTab, setCipaActiveTab] = useState<CipaViewTab>('kanban_processo');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dataset, setDataset] = useState<SstDataset>(() => emptyDataset());
   const [loading, setLoading] = useState(true);
@@ -469,6 +505,205 @@ export default function App() {
     });
   };
 
+  const requestCreateExtintor = (data: ExtintorFormInput) => {
+    const sheetName = dataset.meta.extintoresSheetName || 'Extintores';
+    setPendingConfirm({
+      title: 'Confirmar cadastro de extintor',
+      description: `Um novo equipamento NR-23 será gravado na planilha ${sheetName}.`,
+      targetSheet: sheetName,
+      details: [
+        `ID: ${data.idExtintor || 'Automático (EXT-XXX)'} · Filial: ${data.filial}`,
+        `Local: ${data.localizacao} · ${data.tipo} (${data.capacidade})`,
+        `Validade Recarga: ${data.validadeRecarga || '—'} · Inspeção: ${data.statusInspecao}`,
+      ],
+      confirmLabel: 'Gravar Extintor',
+      onConfirm: async () => {
+        const novoId = await addExtintorViaAppsScript(data);
+        await loadData();
+        showNotice(
+          'success',
+          `Extintor ${novoId || data.idExtintor || ''} cadastrado com sucesso em ${sheetName}.`.replace(
+            /\s+/g,
+            ' '
+          )
+        );
+      },
+    });
+  };
+
+  const requestUpdateExtintor = (existing: ExtintorRecord, data: ExtintorFormInput) => {
+    const sheetName = dataset.meta.extintoresSheetName || 'Extintores';
+    setPendingConfirm({
+      title: `Confirmar edição do extintor ${existing.idExtintor}`,
+      description: `A linha ${existing.rowNumber} da planilha ${sheetName} será atualizada.`,
+      targetSheet: `${sheetName} (linha ${existing.rowNumber})`,
+      details: [
+        `ID: ${data.idExtintor || existing.idExtintor} · Filial: ${data.filial}`,
+        `Local: ${data.localizacao} · ${data.tipo} (${data.capacidade})`,
+        `Validade Recarga: ${data.validadeRecarga || '—'} · Inspeção: ${data.statusInspecao}`,
+      ],
+      confirmLabel: 'Salvar Alteração',
+      onConfirm: async () => {
+        await updateExtintorViaAppsScript(existing.rowNumber, data);
+        await loadData();
+        showNotice(
+          'success',
+          `Extintor ${data.idExtintor || existing.idExtintor} atualizado na planilha.`
+        );
+      },
+    });
+  };
+
+  const requestDeleteExtintor = (record: ExtintorRecord) => {
+    const sheetName = dataset.meta.extintoresSheetName || 'Extintores';
+    setPendingConfirm({
+      title: `Excluir extintor ${record.idExtintor}?`,
+      description: `Esta ação removerá permanentemente a linha ${record.rowNumber} da planilha ${sheetName}.`,
+      targetSheet: `${sheetName} (linha ${record.rowNumber})`,
+      details: [
+        `Extintor: ${record.idExtintor} · ${record.tipo} ${record.capacidade}`,
+        `Filial: ${record.filial || '—'} · Local: ${record.localizacao || '—'}`,
+      ],
+      destructive: true,
+      confirmLabel: 'Excluir Extintor',
+      onConfirm: async () => {
+        await deleteExtintorViaAppsScript(record.rowNumber);
+        await loadData();
+        showNotice('success', `Extintor ${record.idExtintor} excluído da planilha.`);
+      },
+    });
+  };
+
+  const requestCreateHidrante = (data: HidranteFormInput) => {
+    const sheetName = dataset.meta.hidrantesSheetName || 'Hidrantes';
+    setPendingConfirm({
+      title: 'Confirmar cadastro de hidrante',
+      description: `Um novo abrigo de hidrante NR-23 será gravado na planilha ${sheetName}.`,
+      targetSheet: sheetName,
+      details: [
+        `ID: ${data.idHidrante || 'Automático (HID-XXX)'} · Filial: ${data.filial}`,
+        `Local: ${data.localizacao} · ${data.tipoMangueira} (${data.comprimento} / ${data.diametro})`,
+        `Esguicho: ${data.tipoEsguicho} · Chave Storz: ${data.chaveStorz}`,
+      ],
+      confirmLabel: 'Gravar Hidrante',
+      onConfirm: async () => {
+        const novoId = await addHidranteViaAppsScript(data);
+        await loadData();
+        showNotice(
+          'success',
+          `Hidrante ${novoId || data.idHidrante || ''} cadastrado com sucesso em ${sheetName}.`.replace(
+            /\s+/g,
+            ' '
+          )
+        );
+      },
+    });
+  };
+
+  const requestUpdateHidrante = (existing: HidranteRecord, data: HidranteFormInput) => {
+    const sheetName = dataset.meta.hidrantesSheetName || 'Hidrantes';
+    setPendingConfirm({
+      title: `Confirmar edição do hidrante ${existing.idHidrante}`,
+      description: `A linha ${existing.rowNumber} da planilha ${sheetName} será atualizada.`,
+      targetSheet: `${sheetName} (linha ${existing.rowNumber})`,
+      details: [
+        `ID: ${data.idHidrante || existing.idHidrante} · Filial: ${data.filial}`,
+        `Local: ${data.localizacao} · ${data.tipoMangueira} (${data.comprimento} / ${data.diametro})`,
+        `Validade Teste: ${data.validadeTeste || '—'} · Inspeção: ${data.statusInspecao}`,
+      ],
+      confirmLabel: 'Salvar Alteração',
+      onConfirm: async () => {
+        await updateHidranteViaAppsScript(existing.rowNumber, data);
+        await loadData();
+        showNotice(
+          'success',
+          `Hidrante ${data.idHidrante || existing.idHidrante} atualizado na planilha.`
+        );
+      },
+    });
+  };
+
+  const requestDeleteHidrante = (record: HidranteRecord) => {
+    const sheetName = dataset.meta.hidrantesSheetName || 'Hidrantes';
+    setPendingConfirm({
+      title: `Excluir hidrante ${record.idHidrante}?`,
+      description: `Esta ação removerá permanentemente a linha ${record.rowNumber} da planilha ${sheetName}.`,
+      targetSheet: `${sheetName} (linha ${record.rowNumber})`,
+      details: [
+        `Hidrante: ${record.idHidrante} · ${record.tipoMangueira} (${record.comprimento})`,
+        `Filial: ${record.filial || '—'} · Local: ${record.localizacao || '—'}`,
+      ],
+      destructive: true,
+      confirmLabel: 'Excluir Hidrante',
+      onConfirm: async () => {
+        await deleteHidranteViaAppsScript(record.rowNumber);
+        await loadData();
+        showNotice('success', `Hidrante ${record.idHidrante} excluído da planilha.`);
+      },
+    });
+  };
+
+  const requestCreateEstabilidade = (data: EstabilidadeFormInput) => {
+    const sheetName = dataset.meta.estabilidadeSheetName || 'Estabilidade CIPA';
+    setPendingConfirm({
+      title: 'Confirmar cadastro de membro CIPA',
+      description: `Um novo registro de estabilidade será gravado na planilha ${sheetName}.`,
+      targetSheet: sheetName,
+      details: [
+        `Colaborador: ${data.colaborador}${data.filial ? ` (${data.filial})` : ''}`,
+        `Setor: ${data.setor || '—'} · Fim Estabilidade: ${data.fimEstabilidade || '—'} · Reeleição: ${data.reeleicao}`,
+      ],
+      confirmLabel: 'Gravar Membro',
+      onConfirm: async () => {
+        await addEstabilidadeViaAppsScript(data);
+        await loadData();
+        showNotice('success', `Membro ${data.colaborador} cadastrado em ${sheetName}.`);
+      },
+    });
+  };
+
+  const requestUpdateEstabilidade = (
+    existing: EstabilidadeRecord,
+    data: EstabilidadeFormInput
+  ) => {
+    const sheetName = dataset.meta.estabilidadeSheetName || 'Estabilidade CIPA';
+    setPendingConfirm({
+      title: `Confirmar edição de ${existing.colaborador}`,
+      description: `A linha ${existing.rowNumber} da planilha ${sheetName} será atualizada.`,
+      targetSheet: `${sheetName} (linha ${existing.rowNumber})`,
+      details: [
+        `Colaborador: ${data.colaborador}${data.filial ? ` (${data.filial})` : ''}`,
+        `Fim Estabilidade: ${data.fimEstabilidade || '—'} · Status: ${data.statusEstabilidade || '—'} · Reeleição: ${data.reeleicao}`,
+      ],
+      confirmLabel: 'Salvar Alteração',
+      onConfirm: async () => {
+        await updateEstabilidadeViaAppsScript(existing.rowNumber, data);
+        await loadData();
+        showNotice('success', `Registro de ${data.colaborador} atualizado na planilha.`);
+      },
+    });
+  };
+
+  const requestDeleteEstabilidade = (record: EstabilidadeRecord) => {
+    const sheetName = dataset.meta.estabilidadeSheetName || 'Estabilidade CIPA';
+    setPendingConfirm({
+      title: `Excluir membro ${record.colaborador}?`,
+      description: `Esta ação removerá permanentemente a linha ${record.rowNumber} da planilha ${sheetName}.`,
+      targetSheet: `${sheetName} (linha ${record.rowNumber})`,
+      details: [
+        `Colaborador: ${record.colaborador}`,
+        `Setor: ${record.setor || '—'} · Fim Estabilidade: ${record.fimEstabilidade || '—'}`,
+      ],
+      destructive: true,
+      confirmLabel: 'Excluir Membro',
+      onConfirm: async () => {
+        await deleteEstabilidadeViaAppsScript(record.rowNumber);
+        await loadData();
+        showNotice('success', `Membro ${record.colaborador} excluído da planilha.`);
+      },
+    });
+  };
+
   const requestRecalcularTreinamentos = () => {
     setMobileMenuOpen(false);
     setPendingConfirm({
@@ -487,14 +722,68 @@ export default function App() {
   };
 
   const summary = useMemo(() => computeExecutiveSummary(dataset), [dataset]);
-  const currentMeta = MODULE_META[activeModule];
+  const knownFiliais = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of dataset.extintores) if (e.filial.trim()) set.add(e.filial.trim());
+    for (const h of dataset.hidrantes) if (h.filial.trim()) set.add(h.filial.trim());
+    for (const b of dataset.brigadistas) if (b.filial.trim()) set.add(b.filial.trim());
+    for (const t of dataset.treinamentos) if (t.filial.trim()) set.add(t.filial.trim());
+    for (const m of dataset.manutencao) if (m.Filial.trim()) set.add(m.Filial.trim());
+    for (const est of dataset.estabilidade) if (est.filial.trim()) set.add(est.filial.trim());
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [
+    dataset.extintores,
+    dataset.hidrantes,
+    dataset.brigadistas,
+    dataset.treinamentos,
+    dataset.manutencao,
+    dataset.estabilidade,
+  ]);
+  const currentMeta = useMemo(() => {
+    const base = MODULE_META[activeModule];
+    if (activeModule === 'nr23') {
+      if (nr23ActiveTab === 'hidrantes') {
+        return { ...base, primaryActionLabel: 'Novo Hidrante' };
+      }
+      if (nr23ActiveTab === 'brigadistas') {
+        return { ...base, primaryActionLabel: 'Novo Brigadista' };
+      }
+    }
+    if (activeModule === 'cipa' && cipaActiveTab === 'estabilidade') {
+      return { ...base, primaryActionLabel: 'Novo Membro' };
+    }
+    return base;
+  }, [activeModule, nr23ActiveTab, cipaActiveTab]);
 
   const handleSelectNav = (key: ModuleKey) => {
+    if (key === 'brigadistas') {
+      setActiveModule('nr23');
+      setNr23ActiveTab('brigadistas');
+      setMobileMenuOpen(false);
+      return;
+    }
     setActiveModule(key);
     setMobileMenuOpen(false);
   };
 
-  const handleQuickAction = (mod: ModuleKey) => {
+  const handleQuickAction = (
+    mod: ModuleKey,
+    nr23Tab?: Nr23Tab,
+    cipaTab?: CipaViewTab
+  ) => {
+    if (mod === 'brigadistas') {
+      setActiveModule('nr23');
+      setNr23ActiveTab('brigadistas');
+      setCreateModalFor('nr23');
+      setMobileMenuOpen(false);
+      return;
+    }
+    if (mod === 'nr23' && nr23Tab) {
+      setNr23ActiveTab(nr23Tab);
+    }
+    if (mod === 'cipa' && cipaTab) {
+      setCipaActiveTab(cipaTab);
+    }
     setActiveModule(mod);
     setCreateModalFor(mod);
     setMobileMenuOpen(false);
@@ -656,18 +945,18 @@ export default function App() {
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-slate-800">
+        <div className="px-4 py-3.5 flex items-center justify-between gap-2 border-b border-slate-800/90 shrink-0">
           <button
             type="button"
             onClick={() => handleSelectNav('overview')}
             aria-label="Voltar para Visão Geral — DOM Atacadista Prevenção SST"
-            className="bg-white rounded-md px-2.5 py-1.5 flex items-center justify-center shrink-0 hover:opacity-95 transition-opacity cursor-pointer"
+            className="bg-white/95 hover:bg-white rounded-xl px-3.5 py-2 flex items-center justify-center shrink-0 ring-1 ring-white/10 shadow-sm transition-all cursor-pointer"
           >
             <img
               src={BRAND_LOGO_PATH}
               alt="DOM Atacadista"
               referrerPolicy="no-referrer"
-              className="h-6 w-auto object-contain select-none"
+              className="h-7 w-auto object-contain select-none"
             />
           </button>
           <button
@@ -680,9 +969,9 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
+        <nav className="sidebar-scroll flex-1 px-3 py-3 space-y-4 overflow-y-auto">
           {/* Primary Modules */}
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1">
             <p className="px-3 pb-1 text-xs font-medium text-slate-400">Módulos SST</p>
             {NAV_ITEMS.map((item) => {
               const active = activeModule === item.key;
@@ -706,14 +995,14 @@ export default function App() {
           </div>
 
           {/* Direct Quick Actions */}
-          <div className="space-y-1 pt-4 border-t border-slate-800/80">
+          <div className="flex flex-col gap-0.5 pt-3 border-t border-slate-800/80">
             <p className="px-3 pb-1 text-xs font-medium text-slate-400">Ações Rápidas</p>
             {QUICK_ACTIONS.map((action) => (
               <button
                 key={action.label}
                 type="button"
-                onClick={() => handleQuickAction(action.module)}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                onClick={() => handleQuickAction(action.module, action.nr23Tab, action.cipaTab)}
+                className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
                 <span className="truncate">{action.label}</span>
@@ -722,7 +1011,7 @@ export default function App() {
             <button
               type="button"
               onClick={requestRecalcularTreinamentos}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
             >
               <Calculator className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
               <span className="truncate">Recalcular Validades NR</span>
@@ -730,7 +1019,7 @@ export default function App() {
           </div>
 
           {/* Direct links to the 5 Google Spreadsheets */}
-          <div className="space-y-1 pt-4 border-t border-slate-800/80">
+          <div className="flex flex-col gap-0.5 pt-3 border-t border-slate-800/80">
             <p className="px-3 pb-1 text-xs font-medium text-slate-400">
               Abrir no Google Sheets
             </p>
@@ -749,7 +1038,7 @@ export default function App() {
           </div>
         </nav>
 
-        <div className="p-3 border-t border-slate-800 text-xs text-slate-400 px-4">
+        <div className="py-2.5 border-t border-slate-800 text-xs text-slate-400 px-4 shrink-0">
           Conectado via Apps Script
         </div>
       </aside>
@@ -895,6 +1184,10 @@ export default function App() {
                   summary={summary}
                   onNavigate={handleSelectNav}
                   onQuickAction={handleQuickAction}
+                  onOpenCipaEstabilidade={() => {
+                    setCipaActiveTab('estabilidade');
+                    setActiveModule('cipa');
+                  }}
                   onRecalcularTreinamentos={requestRecalcularTreinamentos}
                 />
               )}
@@ -937,7 +1230,21 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'cipa' && <CipaView data={dataset.cipa} />}
+              {activeModule === 'cipa' && (
+                <CipaView
+                  data={dataset.cipa}
+                  estabilidade={dataset.estabilidade}
+                  knownFiliais={knownFiliais}
+                  saving={saving}
+                  activeTab={cipaActiveTab}
+                  onActiveTabChange={setCipaActiveTab}
+                  isModalOpen={createModalFor === 'cipa'}
+                  onCloseModal={() => setCreateModalFor(null)}
+                  onRequestCreateEstabilidade={requestCreateEstabilidade}
+                  onRequestUpdateEstabilidade={requestUpdateEstabilidade}
+                  onRequestDeleteEstabilidade={requestDeleteEstabilidade}
+                />
+              )}
 
               {activeModule === 'acidentes' && (
                 <AcidentesView
@@ -961,16 +1268,27 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'brigadistas' && (
-                <BrigadistasView
-                  records={dataset.brigadistas}
+              {activeModule === 'nr23' && (
+                <Nr23View
+                  records={dataset.extintores}
+                  hidrantes={dataset.hidrantes}
+                  brigadistas={dataset.brigadistas}
+                  knownFiliais={knownFiliais}
                   saving={saving}
-                  isModalOpen={createModalFor === 'brigadistas'}
-                  onOpenCreate={() => setCreateModalFor('brigadistas')}
+                  isModalOpen={createModalFor === 'nr23'}
+                  activeTab={nr23ActiveTab}
+                  onActiveTabChange={setNr23ActiveTab}
+                  onOpenCreate={() => setCreateModalFor('nr23')}
                   onCloseModal={() => setCreateModalFor(null)}
-                  onRequestCreate={requestCreateBrigadista}
-                  onRequestUpdate={requestUpdateBrigadista}
-                  onRequestDelete={requestDeleteBrigadista}
+                  onRequestCreate={requestCreateExtintor}
+                  onRequestUpdate={requestUpdateExtintor}
+                  onRequestDelete={requestDeleteExtintor}
+                  onRequestCreateHidrante={requestCreateHidrante}
+                  onRequestUpdateHidrante={requestUpdateHidrante}
+                  onRequestDeleteHidrante={requestDeleteHidrante}
+                  onRequestCreateBrigadista={requestCreateBrigadista}
+                  onRequestUpdateBrigadista={requestUpdateBrigadista}
+                  onRequestDeleteBrigadista={requestDeleteBrigadista}
                 />
               )}
             </>

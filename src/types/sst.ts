@@ -6,7 +6,8 @@ export type ModuleKey =
   | 'cipa'
   | 'acidentes'
   | 'epi'
-  | 'brigadistas';
+  | 'brigadistas'
+  | 'nr23';
 
 export type SheetKey = 'CIPA' | 'MANUTENCAO' | 'ACIDENTES' | 'TREINAMENTOS' | 'EPI';
 
@@ -105,6 +106,122 @@ export interface BrigadistaFormInput {
   statusValidade: string;
 }
 
+export type ExtintorValidadeStatus = 'Válido' | 'A Vencer (30d)' | 'Vencido';
+
+export type ExtintorInspecaoStatus =
+  | 'OK'
+  | 'Despressurizado'
+  | 'Obstruído'
+  | 'Sem Lacre'
+  | 'Mangueira Danificada'
+  | 'Vencido'
+  | 'Em Recarga';
+
+export interface ExtintorRecord {
+  rowNumber: number;
+  idExtintor: string;
+  filial: string;
+  localizacao: string;
+  tipo: string;
+  capacidade: string;
+  ultimaRecarga: string;
+  validadeRecarga: string;
+  validadeTesteHidrostatico: string;
+  statusInspecao: string;
+  statusValidade: string;
+  observacoes: string;
+}
+
+export interface ExtintorFormInput {
+  idExtintor: string;
+  filial: string;
+  localizacao: string;
+  tipo: string;
+  capacidade: string;
+  ultimaRecarga: string;
+  validadeRecarga: string;
+  validadeTesteHidrostatico: string;
+  statusInspecao: string;
+  statusValidade?: string;
+  observacoes: string;
+}
+
+export type HidranteValidadeStatus = 'Válido' | 'A Vencer (30d)' | 'Vencido';
+
+export type HidranteInspecaoStatus =
+  | 'OK'
+  | 'Sem Esguicho'
+  | 'Sem Chave Storz'
+  | 'Mangueira Danificada'
+  | 'Obstruído'
+  | 'Sem Lacre'
+  | 'Vazamento'
+  | 'Vencido'
+  | 'Em Manutenção';
+
+export interface HidranteRecord {
+  rowNumber: number;
+  idHidrante: string;
+  filial: string;
+  localizacao: string;
+  tipoMangueira: string;
+  comprimento: string;
+  diametro: string;
+  tipoEsguicho: string;
+  chaveStorz: string;
+  ultimoTesteHidrostatico: string;
+  validadeTeste: string;
+  statusInspecao: string;
+  statusValidade: string;
+  observacoes: string;
+}
+
+export interface HidranteFormInput {
+  idHidrante: string;
+  filial: string;
+  localizacao: string;
+  tipoMangueira: string;
+  comprimento: string;
+  diametro: string;
+  tipoEsguicho: string;
+  chaveStorz: string;
+  ultimoTesteHidrostatico: string;
+  validadeTeste: string;
+  statusInspecao: string;
+  statusValidade?: string;
+  observacoes: string;
+}
+
+export type EstabilidadeStatus = 'Estável' | 'A Vencer' | 'Vencido';
+export type EstabilidadeReeleicao = 'PODE' | 'NÃO PODE';
+
+export interface EstabilidadeRecord {
+  rowNumber: number;
+  colaborador: string;
+  filial: string;
+  funcao: string;
+  setor: string;
+  posseCipa: string;
+  fimMandato: string;
+  fimEstabilidade: string;
+  diasRestantes: number | string;
+  statusEstabilidade: string;
+  reeleicao: string;
+}
+
+export interface EstabilidadeFormInput {
+  colaborador: string;
+  filial: string;
+  funcao: string;
+  setor: string;
+  posseCipa: string;
+  fimMandato: string;
+  fimEstabilidade: string;
+  diasRestantes?: number | string;
+  statusEstabilidade?: string;
+  reeleicao: string;
+}
+
 export interface SheetTableBlock {
   sheetName: string;
   headers: string[];
@@ -127,6 +244,9 @@ export interface SheetMetadataMap {
   acidentesSheetName: string;
   epiSheetName: string;
   brigadistasSheetName?: string;
+  extintoresSheetName?: string;
+  hidrantesSheetName?: string;
+  estabilidadeSheetName?: string;
 }
 
 export interface SstDataset {
@@ -134,9 +254,12 @@ export interface SstDataset {
   treinamentos: TreinamentoRecord[];
   treinamentosExtras: TreinamentosExtrasData;
   cipa: CipaData;
+  estabilidade: EstabilidadeRecord[];
   acidentes: AcidentesData;
   epi: EpiData;
   brigadistas: BrigadistaRecord[];
+  extintores: ExtintorRecord[];
+  hidrantes: HidranteRecord[];
   meta: SheetMetadataMap;
 }
 
@@ -159,6 +282,16 @@ export interface ExecutiveSummary {
   brigadistasValidos: number;
   brigadistasAVencer: number;
   brigadistasVencidos: number;
+  extintoresTotal: number;
+  extintoresValidos: number;
+  extintoresAVencer: number;
+  extintoresVencidos: number;
+  extintoresAvaria: number;
+  hidrantesTotal?: number;
+  hidrantesValidos?: number;
+  hidrantesAVencer?: number;
+  hidrantesVencidos?: number;
+  hidrantesAvaria?: number;
 }
 
 export interface PendingConfirmation {

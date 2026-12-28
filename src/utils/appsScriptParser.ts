@@ -3,6 +3,9 @@ import type {
   BrigadistaRecord,
   CipaData,
   EpiData,
+  EstabilidadeRecord,
+  ExtintorRecord,
+  HidranteRecord,
   ManutencaoRecord,
   SstDataset,
   TrainingStatus,
@@ -206,6 +209,187 @@ function normalizeBrigadistas(raw: unknown): BrigadistaRecord[] {
     .filter((item): item is BrigadistaRecord => item !== null);
 }
 
+function normalizeExtintores(raw: unknown): ExtintorRecord[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { rows?: unknown }).rows)
+      ? ((raw as { rows: unknown[] }).rows)
+      : [];
+
+  return arr
+    .map((entry, idx): ExtintorRecord | null => {
+      if (!entry || typeof entry !== 'object') return null;
+      const r = entry as Record<string, unknown>;
+      const rowNumber = Number(r.rowNumber ?? r._row ?? r._rowNumber ?? idx + 2);
+      const idExtintor = asStr(
+        r.idExtintor ?? r['ID / Nº'] ?? r['ID Extintor'] ?? r['ID'] ?? r['Nº']
+      );
+      const filial = asStr(r.filial ?? r['Filial']);
+      const localizacao = asStr(
+        r.localizacao ?? r['Localização'] ?? r['Localização / Setor'] ?? r['Setor']
+      );
+      const tipo = asStr(r.tipo ?? r['Tipo']);
+      const capacidade = asStr(r.capacidade ?? r['Capacidade']);
+      const ultimaRecarga = formatDateBr(
+        asStr(r.ultimaRecarga ?? r['Última Recarga'] ?? r['Ultima Recarga'])
+      );
+      const validadeRecarga = formatDateBr(
+        asStr(r.validadeRecarga ?? r['Validade Recarga'])
+      );
+      const validadeTesteHidrostatico = formatDateBr(
+        asStr(
+          r.validadeTesteHidrostatico ??
+            r['Validade Teste Hidrostático'] ??
+            r['Teste Hidrostático']
+        )
+      );
+      const statusInspecao =
+        asStr(r.statusInspecao ?? r['Status Inspeção'] ?? r['Status Inspecao']) || 'OK';
+      const statusValidade =
+        asStr(r.statusValidade ?? r['Status Validade'] ?? r['Status']) || 'Válido';
+      const observacoes = asStr(r.observacoes ?? r['Observações'] ?? r['Observacoes']);
+
+      if (!idExtintor && !filial && !localizacao) return null;
+
+      return {
+        rowNumber,
+        idExtintor,
+        filial,
+        localizacao,
+        tipo,
+        capacidade,
+        ultimaRecarga,
+        validadeRecarga,
+        validadeTesteHidrostatico,
+        statusInspecao,
+        statusValidade,
+        observacoes,
+      };
+    })
+    .filter((item): item is ExtintorRecord => item !== null);
+}
+
+function normalizeHidrantes(raw: unknown): HidranteRecord[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { rows?: unknown }).rows)
+      ? ((raw as { rows: unknown[] }).rows)
+      : [];
+
+  return arr
+    .map((entry, idx): HidranteRecord | null => {
+      if (!entry || typeof entry !== 'object') return null;
+      const r = entry as Record<string, unknown>;
+      const rowNumber = Number(r.rowNumber ?? r._row ?? r._rowNumber ?? idx + 2);
+      const idHidrante = asStr(
+        r.idHidrante ?? r['ID / Nº'] ?? r['ID Hidrante'] ?? r['ID'] ?? r['Nº']
+      );
+      const filial = asStr(r.filial ?? r['Filial']);
+      const localizacao = asStr(
+        r.localizacao ?? r['Localização'] ?? r['Localização / Setor'] ?? r['Setor']
+      );
+      const tipoMangueira = asStr(r.tipoMangueira ?? r['Tipo Mangueira'] ?? r['Tipo de Mangueira']);
+      const comprimento = asStr(r.comprimento ?? r['Comprimento']);
+      const diametro = asStr(r.diametro ?? r['Diâmetro'] ?? r['Diametro']);
+      const tipoEsguicho = asStr(r.tipoEsguicho ?? r['Tipo de Esguicho'] ?? r['Tipo Esguicho']);
+      const chaveStorz = asStr(r.chaveStorz ?? r['Chave Storz']);
+      const ultimoTesteHidrostatico = formatDateBr(
+        asStr(
+          r.ultimoTesteHidrostatico ??
+            r['Último Teste Hidrostático'] ??
+            r['Ultimo Teste Hidrostatico']
+        )
+      );
+      const validadeTeste = formatDateBr(
+        asStr(r.validadeTeste ?? r['Validade Teste'] ?? r['Validade Teste Hidrostático'])
+      );
+      const statusInspecao =
+        asStr(r.statusInspecao ?? r['Status Inspeção'] ?? r['Status Inspecao']) || 'OK';
+      const statusValidade =
+        asStr(r.statusValidade ?? r['Status Validade'] ?? r['Status']) || 'Válido';
+      const observacoes = asStr(r.observacoes ?? r['Observações'] ?? r['Observacoes']);
+
+      if (!idHidrante && !filial && !localizacao) return null;
+
+      return {
+        rowNumber,
+        idHidrante,
+        filial,
+        localizacao,
+        tipoMangueira,
+        comprimento,
+        diametro,
+        tipoEsguicho,
+        chaveStorz,
+        ultimoTesteHidrostatico,
+        validadeTeste,
+        statusInspecao,
+        statusValidade,
+        observacoes,
+      };
+    })
+    .filter((item): item is HidranteRecord => item !== null);
+}
+
+function normalizeEstabilidade(raw: unknown): EstabilidadeRecord[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { rows?: unknown }).rows)
+      ? ((raw as { rows: unknown[] }).rows)
+      : [];
+
+  return arr
+    .map((entry, idx): EstabilidadeRecord | null => {
+      if (!entry || typeof entry !== 'object') return null;
+      const r = entry as Record<string, unknown>;
+      const rowNumber = Number(r.rowNumber ?? r._row ?? r._rowNumber ?? idx + 2);
+      const colaborador = asStr(
+        r.colaborador ?? r['Colaborador'] ?? r['Nome'] ?? r['Nome Completo']
+      );
+      const filial = asStr(r.filial ?? r['Filial'] ?? r['Unidade']);
+      const funcao = asStr(r.funcao ?? r['Função'] ?? r['Funcao'] ?? r['Cargo']);
+      const setor = asStr(r.setor ?? r['Setor']);
+      const posseCipa = formatDateBr(
+        asStr(r.posseCipa ?? r['Posse CIPA'] ?? r['Data Posse'] ?? r['Posse'])
+      );
+      const fimMandato = formatDateBr(
+        asStr(r.fimMandato ?? r['Fim Mandato'] ?? r['Fim do Mandato'] ?? r['Término Mandato'])
+      );
+      const fimEstabilidade = formatDateBr(
+        asStr(
+          r.fimEstabilidade ??
+            r['Fim Estabilidade'] ??
+            r['Fim da Estabilidade'] ??
+            r['Término Estabilidade']
+        )
+      );
+      const rawDias = r.diasRestantes ?? r['Dias Restantes'] ?? r['Dias'];
+      const diasRestantes: number | string =
+        typeof rawDias === 'number' && Number.isFinite(rawDias) ? rawDias : asStr(rawDias);
+      const statusEstabilidade = asStr(
+        r.statusEstabilidade ?? r['Status Estabilidade'] ?? r['Status']
+      );
+      const reeleicao = asStr(r.reeleicao ?? r['Reeleição'] ?? r['Reeleicao']);
+
+      if (!colaborador && !filial && !setor) return null;
+
+      return {
+        rowNumber: Number.isFinite(rowNumber) && rowNumber >= 2 ? rowNumber : idx + 2,
+        colaborador,
+        filial,
+        funcao,
+        setor,
+        posseCipa,
+        fimMandato,
+        fimEstabilidade,
+        diasRestantes,
+        statusEstabilidade,
+        reeleicao,
+      };
+    })
+    .filter((item): item is EstabilidadeRecord => item !== null);
+}
+
 export function normalizeAppsScriptDataset(payload: unknown): SstDataset {
   const root =
     payload && typeof payload === 'object'
@@ -315,9 +499,12 @@ export function normalizeAppsScriptDataset(payload: unknown): SstDataset {
     treinamentos: normalizeTreinamentos(baseTreinamentosRaw),
     treinamentosExtras,
     cipa,
+    estabilidade: normalizeEstabilidade(obj.estabilidade ?? cipaRaw.estabilidade),
     acidentes,
     epi,
     brigadistas: normalizeBrigadistas(obj.brigadistas),
+    extintores: normalizeExtintores(obj.extintores),
+    hidrantes: normalizeHidrantes(obj.hidrantes),
     meta: {
       treinamentosSheetName: 'Base_Treinamentos',
       treinamentosSheetId: null,
@@ -325,6 +512,9 @@ export function normalizeAppsScriptDataset(payload: unknown): SstDataset {
       acidentesSheetName: 'Base_Controle_CAT',
       epiSheetName: 'EPI_por_Funcao',
       brigadistasSheetName: 'Brigadistas',
+      extintoresSheetName: 'Extintores',
+      hidrantesSheetName: 'Hidrantes',
+      estabilidadeSheetName: 'Estabilidade CIPA',
     },
   };
 }

@@ -1,5 +1,8 @@
 import type {
   BrigadistaFormInput,
+  EstabilidadeFormInput,
+  ExtintorFormInput,
+  HidranteFormInput,
   ManutencaoRecord,
   SstDataset,
   TreinamentoFormInput,
@@ -119,9 +122,12 @@ export async function fetchAllViaAppsScript(): Promise<SstDataset> {
       'manutencao',
       'treinamentos',
       'cipa',
+      'estabilidade',
       'acidentes',
       'epi',
       'brigadistas',
+      'extintores',
+      'hidrantes',
     ] as const;
     const settled = await Promise.allSettled(keys.map((k) => fetchSingleModule(k)));
 
@@ -295,3 +301,165 @@ export async function deleteBrigadistaViaAppsScript(rowNumber: number): Promise<
     rowNumber,
   });
 }
+
+export async function addExtintorViaAppsScript(dados: ExtintorFormInput): Promise<string> {
+  const res = await postAppsScript({
+    action: 'addExtintor',
+    payload: {
+      idExtintor: dados.idExtintor,
+      filial: dados.filial,
+      localizacao: dados.localizacao,
+      tipo: dados.tipo,
+      capacidade: dados.capacidade,
+      ultimaRecarga: dados.ultimaRecarga,
+      validadeRecarga: dados.validadeRecarga,
+      validadeTesteHidrostatico: dados.validadeTesteHidrostatico,
+      statusInspecao: dados.statusInspecao,
+      statusValidade: dados.statusValidade || '',
+      observacoes: dados.observacoes,
+    },
+  });
+  return typeof res.id === 'string' && res.id
+    ? res.id
+    : typeof res.idExtintor === 'string' && res.idExtintor
+      ? res.idExtintor
+      : dados.idExtintor || 'Novo extintor';
+}
+
+export async function updateExtintorViaAppsScript(
+  rowNumber: number,
+  dados: ExtintorFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'updateExtintor',
+    payload: {
+      rowNumber,
+      idExtintor: dados.idExtintor,
+      filial: dados.filial,
+      localizacao: dados.localizacao,
+      tipo: dados.tipo,
+      capacidade: dados.capacidade,
+      ultimaRecarga: dados.ultimaRecarga,
+      validadeRecarga: dados.validadeRecarga,
+      validadeTesteHidrostatico: dados.validadeTesteHidrostatico,
+      statusInspecao: dados.statusInspecao,
+      statusValidade: dados.statusValidade || '',
+      observacoes: dados.observacoes,
+    },
+  });
+}
+
+export async function deleteExtintorViaAppsScript(rowNumber: number): Promise<void> {
+  await postAppsScript({
+    action: 'deleteExtintor',
+    rowNumber,
+  });
+}
+
+export async function addHidranteViaAppsScript(dados: HidranteFormInput): Promise<string> {
+  const res = await postAppsScript({
+    action: 'addHidrante',
+    payload: {
+      idHidrante: dados.idHidrante,
+      filial: dados.filial,
+      localizacao: dados.localizacao,
+      tipoMangueira: dados.tipoMangueira,
+      comprimento: dados.comprimento,
+      diametro: dados.diametro,
+      tipoEsguicho: dados.tipoEsguicho,
+      chaveStorz: dados.chaveStorz,
+      ultimoTesteHidrostatico: dados.ultimoTesteHidrostatico,
+      validadeTeste: dados.validadeTeste,
+      statusInspecao: dados.statusInspecao,
+      statusValidade: dados.statusValidade || '',
+      observacoes: dados.observacoes,
+    },
+  });
+  return typeof res.id === 'string' && res.id
+    ? res.id
+    : typeof res.idHidrante === 'string' && res.idHidrante
+      ? res.idHidrante
+      : dados.idHidrante || 'Novo hidrante';
+}
+
+export async function updateHidranteViaAppsScript(
+  rowNumber: number,
+  dados: HidranteFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'updateHidrante',
+    payload: {
+      rowNumber,
+      idHidrante: dados.idHidrante,
+      filial: dados.filial,
+      localizacao: dados.localizacao,
+      tipoMangueira: dados.tipoMangueira,
+      comprimento: dados.comprimento,
+      diametro: dados.diametro,
+      tipoEsguicho: dados.tipoEsguicho,
+      chaveStorz: dados.chaveStorz,
+      ultimoTesteHidrostatico: dados.ultimoTesteHidrostatico,
+      validadeTeste: dados.validadeTeste,
+      statusInspecao: dados.statusInspecao,
+      statusValidade: dados.statusValidade || '',
+      observacoes: dados.observacoes,
+    },
+  });
+}
+
+export async function deleteHidranteViaAppsScript(rowNumber: number): Promise<void> {
+  await postAppsScript({
+    action: 'deleteHidrante',
+    rowNumber,
+  });
+}
+
+export async function addEstabilidadeViaAppsScript(
+  dados: EstabilidadeFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'addEstabilidade',
+    payload: {
+      colaborador: dados.colaborador,
+      filial: dados.filial,
+      funcao: dados.funcao,
+      setor: dados.setor,
+      posseCipa: dados.posseCipa,
+      fimMandato: dados.fimMandato,
+      fimEstabilidade: dados.fimEstabilidade,
+      diasRestantes: dados.diasRestantes ?? '',
+      statusEstabilidade: dados.statusEstabilidade ?? '',
+      reeleicao: dados.reeleicao,
+    },
+  });
+}
+
+export async function updateEstabilidadeViaAppsScript(
+  rowNumber: number,
+  dados: EstabilidadeFormInput
+): Promise<void> {
+  await postAppsScript({
+    action: 'updateEstabilidade',
+    payload: {
+      rowNumber,
+      colaborador: dados.colaborador,
+      filial: dados.filial,
+      funcao: dados.funcao,
+      setor: dados.setor,
+      posseCipa: dados.posseCipa,
+      fimMandato: dados.fimMandato,
+      fimEstabilidade: dados.fimEstabilidade,
+      diasRestantes: dados.diasRestantes ?? '',
+      statusEstabilidade: dados.statusEstabilidade ?? '',
+      reeleicao: dados.reeleicao,
+    },
+  });
+}
+
+export async function deleteEstabilidadeViaAppsScript(rowNumber: number): Promise<void> {
+  await postAppsScript({
+    action: 'deleteEstabilidade',
+    rowNumber,
+  });
+}
+

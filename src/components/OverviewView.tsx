@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calculator, ExternalLink, Plus } from 'lucide-react';
+import { ArrowRight, Calculator, ExternalLink, Plus, ShieldCheck } from 'lucide-react';
 import type { ExecutiveSummary, ModuleKey, SheetKey, SstDataset } from '../types/sst';
 import { PLANILHAS_IDS } from '../utils/sstCalculations';
 import {
@@ -14,6 +14,7 @@ interface OverviewViewProps {
   summary: ExecutiveSummary;
   onNavigate: (module: ModuleKey) => void;
   onQuickAction: (module: ModuleKey) => void;
+  onOpenCipaEstabilidade?: () => void;
   onRecalcularTreinamentos: () => void;
 }
 
@@ -27,12 +28,15 @@ const ACCENT_METRIC_CLASSES: Record<OverviewMenuCardItem['accentTone'], string> 
 };
 
 const ACCENT_HOVER_CLASSES: Record<OverviewMenuCardItem['accentTone'], string> = {
-  orange: 'hover:border-orange-500/45',
-  sky: 'hover:border-sky-500/45',
-  emerald: 'hover:border-emerald-500/45',
-  rose: 'hover:border-rose-500/45',
-  amber: 'hover:border-yellow-500/45',
-  red: 'hover:border-red-500/45',
+  orange:
+    'hover:border-orange-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(251,146,60,0.12)]',
+  sky: 'hover:border-sky-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(56,189,248,0.12)]',
+  emerald:
+    'hover:border-emerald-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(52,211,153,0.12)]',
+  rose: 'hover:border-rose-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(251,113,133,0.12)]',
+  amber:
+    'hover:border-yellow-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(250,204,21,0.12)]',
+  red: 'hover:border-red-400/55 hover:bg-[#131c30] hover:shadow-[0_0_0_1px_rgba(248,113,113,0.12)]',
 };
 
 const QUICK_SHEETS: { key: SheetKey; label: string }[] = [
@@ -48,6 +52,7 @@ export function OverviewView({
   summary,
   onNavigate,
   onQuickAction,
+  onOpenCipaEstabilidade,
   onRecalcularTreinamentos,
 }: OverviewViewProps) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -145,7 +150,7 @@ export function OverviewView({
               Central de Prevenção e SST
             </h2>
             <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-              Acesse diretamente todos os módulos operacionais de Segurança do Trabalho e acompanhe os indicadores sincronizados das 6 planilhas.
+              Acesse diretamente todos os módulos operacionais de Segurança do Trabalho e acompanhe os indicadores sincronizados das 8 bases conectadas.
             </p>
           </div>
         </div>
@@ -163,7 +168,8 @@ export function OverviewView({
               className={`text-2xl font-semibold font-mono tabular-nums mt-0.5 ${
                 summary.chamadosAltaPrioridade +
                   summary.treinamentosVencidos +
-                  summary.brigadistasVencidos >
+                  summary.brigadistasVencidos +
+                  summary.extintoresVencidos >
                 0
                   ? 'text-rose-400'
                   : 'text-emerald-400'
@@ -171,7 +177,8 @@ export function OverviewView({
             >
               {summary.chamadosAltaPrioridade +
                 summary.treinamentosVencidos +
-                summary.brigadistasVencidos}
+                summary.brigadistasVencidos +
+                summary.extintoresVencidos}
             </p>
           </div>
         </div>
@@ -187,59 +194,81 @@ export function OverviewView({
             </p>
           </div>
           <span className="text-xs text-slate-400 font-mono tabular-nums">
-            6 módulos SST · 6 planilhas conectadas
+            6 módulos SST · 8 bases conectadas
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
           {menuCards.map((card) => (
             <article
               key={card.key}
-              className={`bg-[#111827] border border-slate-800 ${ACCENT_HOVER_CLASSES[card.accentTone]} rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors`}
+              className={`h-full bg-[#111827] border border-slate-800 ${ACCENT_HOVER_CLASSES[card.accentTone]} rounded-xl p-5 flex flex-col justify-between transition-all duration-200`}
             >
-              <div className="space-y-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <ModuleLogo module={card.key} size="lg" />
-                    <div className="min-w-0">
-                      <h3 className="text-base font-semibold text-white truncate">
-                        {card.title}
-                      </h3>
-                      <p
-                        className={`text-sm font-semibold font-mono tabular-nums mt-0.5 ${ACCENT_METRIC_CLASSES[card.accentTone]}`}
-                      >
-                        {card.primaryMetric}
-                      </p>
-                    </div>
+              <div className="flex-1 flex flex-col">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ModuleLogo module={card.key} size="lg" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base font-semibold text-white truncate">
+                      {card.title}
+                    </h3>
+                    <p
+                      title={card.primaryMetric}
+                      className={`${
+                        card.key === 'nr23' ? 'text-xs' : 'text-sm'
+                      } font-semibold font-mono tabular-nums mt-0.5 whitespace-nowrap truncate ${
+                        ACCENT_METRIC_CLASSES[card.accentTone]
+                      }`}
+                    >
+                      {card.primaryMetric}
+                    </p>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-400 leading-relaxed">{card.subtitle}</p>
-                <p className="text-xs text-slate-300 font-mono tabular-nums">
+                <p className="mt-3 text-xs text-slate-400 leading-relaxed min-h-[2.25rem]">
+                  {card.subtitle}
+                </p>
+
+                <p
+                  title={card.secondaryMetric}
+                  className="mt-auto pt-3 text-xs text-slate-300 font-mono tabular-nums whitespace-nowrap truncate"
+                >
                   {card.secondaryMetric}
                 </p>
               </div>
 
-              <div className="pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+              <div className="pt-3.5 mt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => onNavigate(card.key)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-400 hover:text-teal-300 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-400 hover:text-teal-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {card.actionLabel}
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
 
-                {card.quickCreateLabel && (
+                {card.quickCreateLabel ? (
                   <button
                     type="button"
                     onClick={() => onQuickAction(card.key)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white bg-[#0F172A] hover:bg-slate-800 border border-slate-700/80 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white bg-[#0F172A] hover:bg-slate-800 border border-slate-700/80 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                    <Plus className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
                     {card.quickCreateLabel}
                   </button>
-                )}
+                ) : card.secondaryActionLabel ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      card.key === 'cipa' && onOpenCipaEstabilidade
+                        ? onOpenCipaEstabilidade()
+                        : onNavigate(card.key)
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white bg-[#0F172A] hover:bg-slate-800 border border-slate-700/80 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                    {card.secondaryActionLabel}
+                  </button>
+                ) : null}
               </div>
             </article>
           ))}
@@ -253,7 +282,7 @@ export function OverviewView({
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 <h3 className="text-sm font-semibold text-white">Planilhas & Ferramentas</h3>
                 <span className="text-xs font-semibold font-mono tabular-nums text-slate-300">
-                  6 bases sincronizadas
+                  8 bases sincronizadas
                 </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">

@@ -361,6 +361,52 @@ export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
     else brigadistasValidos++;
   }
 
+  let extintoresValidos = 0;
+  let extintoresAVencer = 0;
+  let extintoresVencidos = 0;
+  let extintoresAvaria = 0;
+  for (const ext of data.extintores || []) {
+    const stVal = String(ext.statusValidade || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (stVal.includes('vencid') || stVal.includes('expirad')) extintoresVencidos++;
+    else if (stVal.includes('vencer') || stVal.includes('30d')) extintoresAVencer++;
+    else extintoresValidos++;
+
+    const stInsp = String(ext.statusInspecao || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (stInsp && stInsp !== 'ok' && stInsp !== 'conforme' && stInsp !== 'normal') {
+      extintoresAvaria++;
+    }
+  }
+
+  let hidrantesValidos = 0;
+  let hidrantesAVencer = 0;
+  let hidrantesVencidos = 0;
+  let hidrantesAvaria = 0;
+  for (const hid of data.hidrantes || []) {
+    const stVal = String(hid.statusValidade || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (stVal.includes('vencid') || stVal.includes('expirad')) hidrantesVencidos++;
+    else if (stVal.includes('vencer') || stVal.includes('30d')) hidrantesAVencer++;
+    else hidrantesValidos++;
+
+    const stInsp = String(hid.statusInspecao || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (stInsp && stInsp !== 'ok' && stInsp !== 'conforme' && stInsp !== 'normal') {
+      hidrantesAvaria++;
+    }
+  }
+
   return {
     chamadosAbertos: abertos.length,
     chamadosAltaPrioridade: altaPrioridade.length,
@@ -380,6 +426,16 @@ export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
     brigadistasValidos,
     brigadistasAVencer,
     brigadistasVencidos,
+    extintoresTotal: (data.extintores || []).length,
+    extintoresValidos,
+    extintoresAVencer,
+    extintoresVencidos,
+    extintoresAvaria,
+    hidrantesTotal: (data.hidrantes || []).length,
+    hidrantesValidos,
+    hidrantesAVencer,
+    hidrantesVencidos,
+    hidrantesAvaria,
   };
 }
 

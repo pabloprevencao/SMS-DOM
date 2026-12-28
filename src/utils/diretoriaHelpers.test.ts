@@ -173,6 +173,9 @@ const SAMPLE_DATASET: SstDataset = {
       statusValidade: 'Vencido',
     },
   ],
+  extintores: [],
+  hidrantes: [],
+  estabilidade: [],
   meta: {
     treinamentosSheetName: 'Base_Treinamentos',
     treinamentosSheetId: 0,
@@ -180,6 +183,8 @@ const SAMPLE_DATASET: SstDataset = {
     acidentesSheetName: 'Base_Controle_CAT',
     epiSheetName: 'EPI_por_Funcao',
     brigadistasSheetName: 'Brigadistas',
+    extintoresSheetName: 'Extintores',
+    hidrantesSheetName: 'Hidrantes',
   },
 };
 

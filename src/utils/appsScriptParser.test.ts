@@ -162,3 +162,49 @@ test('normalizeAppsScriptDataset parses nested data.treinamentos with all 5 sub-
   assert.equal(ds.treinamentosExtras.kanbanSst.rows.length, 0);
 });
 
+test('normalizeAppsScriptDataset parses top-level estabilidade array from modulo=all', () => {
+  const payload = {
+    ok: true,
+    data: {
+      cipa: { cronograma: [], calendario: [], alertas: [] },
+      estabilidade: [
+        {
+          rowNumber: 2,
+          colaborador: 'ANDRÉ JOAO GOMES',
+          filial: '',
+          funcao: '',
+          setor: 'PRODUÇÃO',
+          posseCipa: '18/09/2019',
+          fimMandato: '17/09/2020',
+          fimEstabilidade: '17/09/2021',
+          diasRestantes: '-1.927',
+          statusEstabilidade: 'VENCIDO',
+          reeleicao: 'PODE',
+        },
+        {
+          rowNumber: 11,
+          colaborador: 'OSNAR ALMEIDA DA SILVA',
+          filial: 'CD Matriz',
+          funcao: 'Operador',
+          setor: 'PRODUÇÃO',
+          posseCipa: '16/02/2019',
+          fimMandato: '19/09/2019',
+          fimEstabilidade: '19/09/2020',
+          diasRestantes: '-2.290',
+          statusEstabilidade: 'VENCIDO',
+          reeleicao: 'NÃO PODE',
+        },
+      ],
+    },
+  };
+
+  const ds = normalizeAppsScriptDataset(payload);
+  assert.equal(ds.estabilidade.length, 2);
+  assert.equal(ds.estabilidade[0].rowNumber, 2);
+  assert.equal(ds.estabilidade[0].colaborador, 'ANDRÉ JOAO GOMES');
+  assert.equal(ds.estabilidade[0].diasRestantes, '-1.927');
+  assert.equal(ds.estabilidade[0].reeleicao, 'PODE');
+  assert.equal(ds.estabilidade[1].reeleicao, 'NÃO PODE');
+  assert.equal(ds.estabilidade[1].filial, 'CD Matriz');
+});
+
