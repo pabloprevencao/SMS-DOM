@@ -87,7 +87,7 @@ export function buildOverviewMenuCards(
       secondaryMetric:
         summary.chamadosAltaPrioridade > 0
           ? `${summary.chamadosAltaPrioridade} críticos/alta · SLA ${summary.tempoMedioResolucaoDias}d`
-          : `${summary.chamadosResolvidos} resolvidos · SLA ${summary.tempoMedioResolucaoDias}d`,
+          : `${summary.chamadosResolvidos} concluídos · SLA ${summary.tempoMedioResolucaoDias}d`,
       accentTone: 'orange',
       actionLabel: 'Abrir Manutenção',
       quickCreateLabel: 'Novo Chamado',

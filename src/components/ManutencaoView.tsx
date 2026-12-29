@@ -29,6 +29,8 @@ import {
   computeMaintenanceStats,
   filterMaintenanceTickets,
   getFilterBranches,
+  isManutencaoConcluida,
+  normalizeManutencaoStatus,
   normalizePrioridade,
 } from '../utils/manutencaoHelpers';
 
@@ -87,8 +89,9 @@ function priorityStyle(prio: string): string {
 }
 
 function statusStyle(status: string): string {
-  if (status === 'Resolvido') return 'text-emerald-300 bg-emerald-950/70 border-emerald-800/80';
-  if (status === 'Em Andamento') return 'text-sky-300 bg-sky-950/70 border-sky-800/80';
+  const norm = normalizeManutencaoStatus(status);
+  if (norm === 'Concluído') return 'text-emerald-300 bg-emerald-950/70 border-emerald-800/80';
+  if (norm === 'Em Andamento') return 'text-sky-300 bg-sky-950/70 border-sky-800/80';
   return 'text-amber-300 bg-amber-950/70 border-amber-800/80';
 }
 
@@ -194,10 +197,7 @@ export function ManutencaoView({
     const ticketFilial = String(ticket.Filial || '').trim();
     const isKnownFilial = selectFilialOptions.includes(ticketFilial);
     const normPrio = normalizePrioridade(ticket.Prioridade);
-    const normStatus: ManutencaoStatus =
-      ticket.Status === 'Em Andamento' || ticket.Status === 'Resolvido'
-        ? ticket.Status
-        : 'Pendente';
+    const normStatus: ManutencaoStatus = normalizeManutencaoStatus(ticket.Status);
 
     setEditingTicket(ticket);
     setEditForm({
@@ -250,7 +250,7 @@ export function ManutencaoView({
       Prioridade: newForm.Prioridade,
       Status: newForm.Status,
       'Data de Resolução':
-        newForm.Status === 'Resolvido'
+        newForm.Status === 'Concluído'
           ? newForm['Data de Resolução'] || formatDateIso(new Date())
           : '',
       Observações: newForm.Observações.trim(),
@@ -296,7 +296,7 @@ export function ManutencaoView({
       Prioridade: editForm.Prioridade,
       Status: editForm.Status,
       'Data de Resolução':
-        editForm.Status === 'Resolvido'
+        editForm.Status === 'Concluído'
           ? editForm['Data de Resolução'] || formatDateIso(new Date())
           : editForm['Data de Resolução'] || '',
       Observações: editForm.Observações.trim(),
@@ -479,10 +479,10 @@ export function ManutencaoView({
                 <p className="mt-1 text-xs text-slate-400">Pendentes</p>
               </button>
 
-              {/* Resolvidos */}
+              {/* Concluídos */}
               <button
                 type="button"
-                onClick={() => navigateToFilteredList({ status: 'Resolvido' })}
+                onClick={() => navigateToFilteredList({ status: 'Concluído' })}
                 className="group text-left bg-[#111827] hover:bg-[#152033] border border-slate-800 hover:border-emerald-800/70 rounded-xl p-4 transition-colors cursor-pointer col-span-2 sm:col-span-1"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -495,9 +495,9 @@ export function ManutencaoView({
                   />
                 </div>
                 <p className="mt-4 text-3xl font-bold font-mono tabular-nums text-emerald-400">
-                  {stats.resolvidos}
+                  {stats.concluidos}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">Resolvidos</p>
+                <p className="mt-1 text-xs text-slate-400">Concluídos</p>
               </button>
             </div>
           </section>
@@ -624,7 +624,7 @@ export function ManutencaoView({
                               ticket.Status
                             )}`}
                           >
-                            {ticket.Status}
+                            {normalizeManutencaoStatus(ticket.Status)}
                           </span>
                         </div>
                         <p className="text-sm font-semibold text-white truncate">
@@ -718,7 +718,7 @@ export function ManutencaoView({
             {/* Row 2: Status */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-slate-400 w-16 shrink-0">Status</span>
-              {(['Todos', 'Pendente', 'Em Andamento', 'Resolvido'] as const).map((st) => {
+              {(['Todos', 'Pendente', 'Em Andamento', 'Concluído'] as const).map((st) => {
                 const active = statusFilter === st;
                 return (
                   <button
@@ -803,7 +803,8 @@ export function ManutencaoView({
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredTickets.map((ticket) => {
                 const prioLabel = normalizePrioridade(ticket.Prioridade);
-                const resolved = ticket.Status === 'Resolvido';
+                const statusLabel = normalizeManutencaoStatus(ticket.Status);
+                const resolved = isManutencaoConcluida(ticket.Status);
 
                 return (
                   <button
@@ -828,10 +829,10 @@ export function ManutencaoView({
                           </span>
                           <span
                             className={`px-2 py-0.5 text-[11px] font-medium rounded border ${statusStyle(
-                              ticket.Status
+                              statusLabel
                             )}`}
                           >
-                            {ticket.Status}
+                            {statusLabel}
                           </span>
                         </div>
                       </div>
@@ -1053,7 +1054,7 @@ export function ManutencaoView({
                       activeClass: 'bg-sky-950/70 border-sky-500/80 text-sky-200',
                     },
                     {
-                      value: 'Resolvido',
+                      value: 'Concluído',
                       activeClass: 'bg-emerald-950/70 border-emerald-500/80 text-emerald-200',
                     },
                   ] as const
@@ -1185,7 +1186,7 @@ export function ManutencaoView({
                         activeClass: 'bg-sky-950/70 border-sky-500/80 text-sky-200',
                       },
                       {
-                        value: 'Resolvido',
+                        value: 'Concluído',
                         activeClass: 'bg-emerald-950/70 border-emerald-500/80 text-emerald-200',
                       },
                     ] as const
@@ -1201,7 +1202,7 @@ export function ManutencaoView({
                             ...prev,
                             Status: opt.value,
                             'Data de Resolução':
-                              opt.value === 'Resolvido'
+                              opt.value === 'Concluído'
                                 ? prev['Data de Resolução'] || formatDateIso(new Date())
                                 : prev['Data de Resolução'],
                           }))
@@ -1242,7 +1243,7 @@ export function ManutencaoView({
                     onClick={() =>
                       setEditForm((prev) => ({
                         ...prev,
-                        Status: 'Resolvido',
+                        Status: 'Concluído',
                         'Data de Resolução': formatDateIso(new Date()),
                       }))
                     }

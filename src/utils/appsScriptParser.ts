@@ -16,6 +16,8 @@ import {
   calcularVencimento,
   formatDateBr,
   formatDateIso,
+  isManutencaoConcluida,
+  normalizeManutencaoStatus,
 } from './sstCalculations.ts';
 export {
   DEFAULT_APPS_SCRIPT_URL,
@@ -96,11 +98,12 @@ function normalizeManutencao(raw: unknown): ManutencaoRecord[] {
     const rowNum = Number(r.rowNumber ?? r._row ?? idx + 2);
     const dataIso = formatDateIso(asStr(r.data ?? r.Data));
     const resIso = formatDateIso(asStr(r.dataResolucao ?? r['Data de Resolução']));
+    const status = normalizeManutencaoStatus(asStr(r.status ?? r.Status));
     const rawDias = r.tempoDias ?? r['Tempo (Dias)'];
     const parsedDias =
       rawDias !== '' && rawDias !== null && rawDias !== undefined && Number.isFinite(Number(rawDias))
         ? Number(rawDias)
-        : calcularDiasManutencao(dataIso, resIso);
+        : calcularDiasManutencao(dataIso, isManutencaoConcluida(status) ? resIso : '');
 
     results.push({
       _row: Number.isFinite(rowNum) && rowNum >= 2 ? rowNum : idx + 2,
@@ -110,7 +113,7 @@ function normalizeManutencao(raw: unknown): ManutencaoRecord[] {
       Solicitante: asStr(r.solicitante ?? r.Solicitante),
       Problema: asStr(r.problema ?? r.Problema),
       Prioridade: asStr(r.prioridade ?? r.Prioridade) || 'Média',
-      Status: asStr(r.status ?? r.Status) || 'Pendente',
+      Status: status,
       'Data de Resolução': resIso,
       'Tempo (Dias)': parsedDias,
       Observações: asStr(r.observacoes ?? r['Observações']),

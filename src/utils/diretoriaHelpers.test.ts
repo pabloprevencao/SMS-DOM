@@ -46,8 +46,22 @@ const SAMPLE_DATASET: SstDataset = {
       Solicitante: 'Marcos',
       Problema: 'Lâmpada emergência',
       Prioridade: 'Baixa',
-      Status: 'Resolvido',
+      Status: 'Concluído',
       'Data de Resolução': '2026-11-05',
+      'Tempo (Dias)': 4,
+      Observações: '',
+      Foto: '',
+    },
+    {
+      _row: 5,
+      'ID Chamado': 'MAN-004',
+      Data: '2026-11-02',
+      Filial: 'NOVA IGUAÇU',
+      Solicitante: 'Ana',
+      Problema: 'Porta estoque',
+      Prioridade: 'Média',
+      Status: 'Resolvido',
+      'Data de Resolução': '2026-11-06',
       'Tempo (Dias)': 4,
       Observações: '',
       Foto: '',
@@ -219,7 +233,7 @@ test('buildDiretoriaData computes global KPIs, chart series, and attention point
   assert.equal(data.kpis.brigadistasVencidos, 1);
 
   assert.equal(data.kpis.manutencaoAbertos, 2);
-  assert.equal(data.kpis.manutencaoResolvidos, 1);
+  assert.equal(data.kpis.manutencaoResolvidos, 2);
   assert.equal(data.kpis.manutencaoTempoMedioDias, 4);
 
   assert.equal(data.kpis.acidentesTotal, 2);

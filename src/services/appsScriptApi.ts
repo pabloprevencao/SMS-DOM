@@ -9,6 +9,7 @@ import type {
 } from '../types/sst';
 import { resolveClientAppsScriptUrl } from '../utils/appsScriptConfig';
 import { normalizeAppsScriptDataset } from '../utils/appsScriptParser';
+import { normalizeManutencaoStatus } from '../utils/sstCalculations';
 
 export class AppsScriptPermissionError extends Error {
   constructor(message: string) {
@@ -165,7 +166,7 @@ export async function addManutencaoViaAppsScript(
       solicitante: dados.Solicitante,
       problema: dados.Problema,
       prioridade: dados.Prioridade,
-      status: dados.Status,
+      status: normalizeManutencaoStatus(dados.Status),
       dataResolucao: dados['Data de Resolução'],
       observacoes: dados.Observações,
       foto: dados.Foto,
@@ -189,7 +190,7 @@ export async function updateManutencaoViaAppsScript(
       solicitante: dados.Solicitante,
       problema: dados.Problema,
       prioridade: dados.Prioridade,
-      status: dados.Status,
+      status: normalizeManutencaoStatus(dados.Status),
       dataResolucao: dados['Data de Resolução'],
       observacoes: dados.Observações,
       foto: dados.Foto,

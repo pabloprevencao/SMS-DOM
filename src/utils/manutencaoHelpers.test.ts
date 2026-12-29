@@ -6,6 +6,7 @@ import {
   filterMaintenanceTickets,
   getFilterBranches,
   normalizeFilialKey,
+  normalizeManutencaoStatus,
   normalizePrioridade,
 } from './manutencaoHelpers.ts';
 
@@ -60,30 +61,50 @@ const SAMPLE: ManutencaoRecord[] = [
     Solicitante: 'Pablo Santos',
     Problema: 'Tampa de esgoto',
     Prioridade: 'Alta',
-    Status: 'Resolvido',
+    Status: 'Concluído',
     'Data de Resolução': '2026-12-20',
     'Tempo (Dias)': 5,
     Observações: 'Concluído',
     Foto: '',
   },
+  {
+    _row: 6,
+    'ID Chamado': 'MAN-025',
+    Data: '2026-12-16',
+    Filial: 'Filial Bangu',
+    Solicitante: 'Pablo Santos',
+    Problema: 'Lâmpada queimada',
+    Prioridade: 'Baixa',
+    Status: 'Resolvido',
+    'Data de Resolução': '2026-12-17',
+    'Tempo (Dias)': 1,
+    Observações: 'Legado resolvido',
+    Foto: '',
+  },
 ];
 
-test('normalizeFilialKey and normalizePrioridade handle accents and prefixes', () => {
+test('normalizeFilialKey, normalizePrioridade, and normalizeManutencaoStatus handle accents and legacy values', () => {
   assert.equal(normalizeFilialKey('Filial Inhaúma'), 'inhauma');
   assert.equal(normalizeFilialKey('Filial Inhauma'), 'inhauma');
   assert.equal(normalizePrioridade('Critica'), 'Crítica');
   assert.equal(normalizePrioridade('Alta'), 'Alta');
   assert.equal(normalizePrioridade('Média'), 'Média');
+  assert.equal(normalizeManutencaoStatus('Concluído'), 'Concluído');
+  assert.equal(normalizeManutencaoStatus('concluido'), 'Concluído');
+  assert.equal(normalizeManutencaoStatus('Resolvido'), 'Concluído');
+  assert.equal(normalizeManutencaoStatus('Em Andamento'), 'Em Andamento');
+  assert.equal(normalizeManutencaoStatus('Pendente'), 'Pendente');
+  assert.equal(normalizeManutencaoStatus(''), 'Pendente');
 });
 
 test('computeMaintenanceStats computes KPI counts, merged branch totals, and newest criticals', () => {
   const stats = computeMaintenanceStats(SAMPLE);
-  assert.equal(stats.total, 4);
+  assert.equal(stats.total, 5);
   assert.equal(stats.criticos, 2);
   assert.equal(stats.altaPrioridade, 1);
   assert.equal(stats.pendentes, 2);
   assert.equal(stats.emAndamento, 1);
-  assert.equal(stats.resolvidos, 1);
+  assert.equal(stats.concluidos, 2);
 
   // Inhaúma + Inhauma merged into 1 branch with accented label and 2 tickets (1 critical)
   const inhauma = stats.byBranch.find((b) => b.key === 'inhauma');
@@ -99,7 +120,7 @@ test('computeMaintenanceStats computes KPI counts, merged branch totals, and new
   );
 });
 
-test('filterMaintenanceTickets filters by priority, status, accent-insensitive branch, and search', () => {
+test('filterMaintenanceTickets filters by priority, status (grouping Concluído + legacy Resolvido), branch, and search', () => {
   const byCrit = filterMaintenanceTickets(SAMPLE, {
     search: '',
     prioridade: 'Crítica',
@@ -108,6 +129,18 @@ test('filterMaintenanceTickets filters by priority, status, accent-insensitive b
   });
   assert.equal(byCrit.length, 2);
   assert.equal(byCrit[0]['ID Chamado'], 'MAN-022');
+
+  const byConcluido = filterMaintenanceTickets(SAMPLE, {
+    search: '',
+    prioridade: 'Todas',
+    status: 'Concluído',
+    filialKey: 'Todas',
+  });
+  assert.equal(byConcluido.length, 2);
+  assert.deepEqual(
+    byConcluido.map((t) => t['ID Chamado']),
+    ['MAN-025', 'MAN-024']
+  );
 
   const byBranch = filterMaintenanceTickets(SAMPLE, {
     search: '',

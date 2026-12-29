@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Calculator, ExternalLink, Plus, ShieldCheck } from 'lucide-react';
 import type { ExecutiveSummary, ModuleKey, SheetKey, SstDataset } from '../types/sst';
-import { PLANILHAS_IDS } from '../utils/sstCalculations';
+import {
+  PLANILHAS_IDS,
+  isManutencaoConcluida,
+  normalizeManutencaoStatus,
+} from '../utils/sstCalculations';
 import {
   buildOverviewCipaHighlights,
   buildOverviewMenuCards,
@@ -83,7 +87,7 @@ export function OverviewView({
   const openTickets = useMemo(
     () =>
       dataset.manutencao
-        .filter((m) => m.Status !== 'Resolvido')
+        .filter((m) => !isManutencaoConcluida(m.Status))
         .sort((a, b) => {
           const rank = (p: string) =>
             p === 'Crítica' || p === 'Critica' ? 0 : p === 'Alta' ? 1 : p === 'Média' ? 2 : 3;
@@ -107,7 +111,7 @@ export function OverviewView({
       branchMap.set(key, curr);
     }
     for (const m of dataset.manutencao) {
-      if (m.Status === 'Resolvido') continue;
+      if (isManutencaoConcluida(m.Status)) continue;
       const key = m.Filial || 'Sem Filial';
       const curr = branchMap.get(key) || { vencidos: 0, aVencer: 0, emDia: 0, chamados: 0 };
       curr.chamados++;
@@ -556,7 +560,7 @@ export function OverviewView({
                     {ticket.Problema}
                   </p>
                   <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-400">
-                    <span>{ticket.Status}</span>
+                    <span>{normalizeManutencaoStatus(ticket.Status)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{ticket.Solicitante || 'Sem solicitante'}</span>
                     <span aria-hidden="true">·</span>

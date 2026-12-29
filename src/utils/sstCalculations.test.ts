@@ -10,7 +10,9 @@ import {
   formatDateBr,
   gerarProximoIdManutencao,
   isBlankOrCheckboxOnlyRow,
+  isManutencaoConcluida,
   isSafeHttpUrl,
+  normalizeManutencaoStatus,
   parseDateBr,
   parseManutencaoValues,
   parseSheetValuesToObjects,
@@ -72,13 +74,22 @@ test('parseManutencaoValues and gerarProximoIdManutencao parse sheet rows and in
       'Foto',
     ],
     ['MAN-003', '11/12/2026', 'Matriz', 'João', 'Guarda-corpo', 'Alta', 'Pendente', '', '', 'Obs', ''],
+    ['MAN-004', '10/12/2026', 'Matriz', 'Ana', 'Piso solto', 'Média', 'Concluído', '14/12/2026', '', 'Feito', ''],
+    ['MAN-005', '12/12/2026', 'Matriz', 'Pedro', 'Lâmpada', 'Baixa', 'Resolvido', '14/12/2026', '', 'Legado', ''],
   ];
   const parsed = parseManutencaoValues(values, ref);
-  assert.equal(parsed.length, 1);
+  assert.equal(parsed.length, 3);
   assert.equal(parsed[0]._row, 2);
   assert.equal(parsed[0].Data, '2026-12-11');
   assert.equal(parsed[0]['Tempo (Dias)'], 10);
-  assert.equal(gerarProximoIdManutencao(parsed.map((p) => p['ID Chamado'])), 'MAN-004');
+  assert.equal(parsed[1].Status, 'Concluído');
+  assert.equal(parsed[1]['Tempo (Dias)'], 4);
+  assert.equal(parsed[2].Status, 'Concluído');
+  assert.equal(parsed[2]['Tempo (Dias)'], 2);
+  assert.equal(normalizeManutencaoStatus('Resolvido'), 'Concluído');
+  assert.equal(isManutencaoConcluida('Concluído'), true);
+  assert.equal(isManutencaoConcluida('Pendente'), false);
+  assert.equal(gerarProximoIdManutencao(parsed.map((p) => p['ID Chamado'])), 'MAN-006');
   assert.equal(calcularDiasManutencao('2026-12-10', '2026-12-15', ref), 5);
 });
 

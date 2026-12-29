@@ -1,4 +1,7 @@
 import type { ManutencaoPrioridade, ManutencaoRecord } from '../types/sst';
+import { isManutencaoConcluida, normalizeManutencaoStatus } from './sstCalculations';
+
+export { isManutencaoConcluida, normalizeManutencaoStatus };
 
 export const STANDARD_FILIAIS = [
   'Filial Campo Grande',
@@ -70,7 +73,7 @@ export interface MaintenanceStats {
   criticos: number;
   altaPrioridade: number;
   pendentes: number;
-  resolvidos: number;
+  concluidos: number;
   byBranch: BranchSummaryItem[];
   latestCriticos: ManutencaoRecord[];
 }
@@ -81,16 +84,16 @@ export function computeMaintenanceStats(records: ManutencaoRecord[]): Maintenanc
   let criticos = 0;
   let altaPrioridade = 0;
   let pendentes = 0;
-  let resolvidos = 0;
+  let concluidos = 0;
 
   const branchMap = new Map<string, BranchSummaryItem>();
 
   for (const r of sorted) {
-    const status = String(r.Status || '').trim();
+    const status = normalizeManutencaoStatus(r.Status);
     const prio = normalizePrioridade(r.Prioridade);
 
     if (status === 'Em Andamento') emAndamento++;
-    else if (status === 'Resolvido') resolvidos++;
+    else if (status === 'Concluído') concluidos++;
     else pendentes++;
 
     if (prio === 'Crítica') criticos++;
@@ -130,7 +133,7 @@ export function computeMaintenanceStats(records: ManutencaoRecord[]): Maintenanc
     criticos,
     altaPrioridade,
     pendentes,
-    resolvidos,
+    concluidos,
     byBranch,
     latestCriticos,
   };
@@ -139,7 +142,7 @@ export function computeMaintenanceStats(records: ManutencaoRecord[]): Maintenanc
 export interface MaintenanceFilters {
   search: string;
   prioridade: string; // 'Todas' | 'Crítica' | 'Alta' | 'Média' | 'Baixa'
-  status: string; // 'Todos' | 'Pendente' | 'Em Andamento' | 'Resolvido'
+  status: string; // 'Todos' | 'Pendente' | 'Em Andamento' | 'Concluído'
   filialKey: string; // 'Todas' | normalized branch key
 }
 
@@ -153,7 +156,9 @@ export function filterMaintenanceTickets(
       if (normalizePrioridade(r.Prioridade) !== filters.prioridade) return false;
     }
     if (filters.status !== 'Todos') {
-      if (String(r.Status || 'Pendente').trim() !== filters.status) return false;
+      if (normalizeManutencaoStatus(r.Status) !== normalizeManutencaoStatus(filters.status)) {
+        return false;
+      }
     }
     if (filters.filialKey !== 'Todas') {
       if (normalizeFilialKey(r.Filial) !== filters.filialKey) return false;

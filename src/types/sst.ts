@@ -12,7 +12,7 @@ export type ModuleKey =
 export type SheetKey = 'CIPA' | 'MANUTENCAO' | 'ACIDENTES' | 'TREINAMENTOS' | 'EPI';
 
 export type ManutencaoPrioridade = 'Crítica' | 'Alta' | 'Média' | 'Baixa';
-export type ManutencaoStatus = 'Pendente' | 'Em Andamento' | 'Resolvido';
+export type ManutencaoStatus = 'Pendente' | 'Em Andamento' | 'Concluído';
 
 export interface ManutencaoRecord {
   _row: number;

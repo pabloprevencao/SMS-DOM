@@ -1,6 +1,7 @@
 import type {
   ExecutiveSummary,
   ManutencaoRecord,
+  ManutencaoStatus,
   SheetKey,
   SstDataset,
   TrainingStatus,
@@ -30,6 +31,25 @@ export const CABECALHOS_MANUTENCAO = [
   'Observações',
   'Foto',
 ] as const;
+
+export function normalizeManutencaoStatus(raw: string | null | undefined): ManutencaoStatus {
+  const norm = String(raw || '')
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (norm === 'concluido' || norm === 'concluida' || norm === 'resolvido' || norm === 'resolvida') {
+    return 'Concluído';
+  }
+  if (norm === 'em andamento' || norm === 'andamento') {
+    return 'Em Andamento';
+  }
+  return 'Pendente';
+}
+
+export function isManutencaoConcluida(raw: string | null | undefined): boolean {
+  return normalizeManutencaoStatus(raw) === 'Concluído';
+}
 
 export function isSafeHttpUrl(rawUrl: string): boolean {
   const trimmed = String(rawUrl || '').trim();
@@ -219,14 +239,14 @@ export function parseManutencaoValues(
     const dataIso = formatDateIso(map['Data'] || '') || map['Data'] || '';
     const dataResIso =
       formatDateIso(map['Data de Resolução'] || '') || map['Data de Resolução'] || '';
-    const status = map['Status'] || 'Pendente';
+    const status = normalizeManutencaoStatus(map['Status']);
     const rawTempo = map['Tempo (Dias)'];
     const tempoDias =
       rawTempo !== undefined && rawTempo !== '' && Number.isFinite(Number(rawTempo))
         ? Number(rawTempo)
         : calcularDiasManutencao(
             dataIso,
-            status === 'Resolvido' ? dataResIso : '',
+            isManutencaoConcluida(status) ? dataResIso : '',
             referenceDate
           );
 
@@ -301,17 +321,17 @@ export function parseTreinamentoValues(
 }
 
 export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
-  const abertos = data.manutencao.filter((m) => m.Status !== 'Resolvido');
-  const resolvidos = data.manutencao.filter((m) => m.Status === 'Resolvido');
+  const abertos = data.manutencao.filter((m) => !isManutencaoConcluida(m.Status));
+  const concluidos = data.manutencao.filter((m) => isManutencaoConcluida(m.Status));
   const altaPrioridade = abertos.filter(
     (m) => m.Prioridade === 'Alta' || m.Prioridade === 'Crítica' || m.Prioridade === 'Critica'
   );
 
   const tempoMedioResolucaoDias =
-    resolvidos.length > 0
+    concluidos.length > 0
       ? Math.round(
-          (resolvidos.reduce((acc, item) => acc + (Number(item['Tempo (Dias)']) || 0), 0) /
-            resolvidos.length) *
+          (concluidos.reduce((acc, item) => acc + (Number(item['Tempo (Dias)']) || 0), 0) /
+            concluidos.length) *
             10
         ) / 10
       : 0;
@@ -410,7 +430,7 @@ export function computeExecutiveSummary(data: SstDataset): ExecutiveSummary {
   return {
     chamadosAbertos: abertos.length,
     chamadosAltaPrioridade: altaPrioridade.length,
-    chamadosResolvidos: resolvidos.length,
+    chamadosResolvidos: concluidos.length,
     tempoMedioResolucaoDias,
     treinamentosTotal: data.treinamentos.length,
     treinamentosVencidos,

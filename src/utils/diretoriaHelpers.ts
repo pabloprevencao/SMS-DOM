@@ -5,7 +5,9 @@ import {
 } from './brigadistasHelpers';
 import {
   displayShortFilial,
+  isManutencaoConcluida,
   normalizeFilialKey,
+  normalizeManutencaoStatus,
   normalizePrioridade,
 } from './manutencaoHelpers';
 import { parseDateBr } from './sstCalculations';
@@ -275,11 +277,11 @@ export function buildDiretoriaData(
   let tempoSoma = 0;
   let tempoCount = 0;
 
-  const openTickets = scoped.manutencao.filter((m) => String(m.Status || '').trim() !== 'Resolvido');
+  const openTickets = scoped.manutencao.filter((m) => !isManutencaoConcluida(m.Status));
   for (const m of scoped.manutencao) {
-    const status = String(m.Status || '').trim();
+    const status = normalizeManutencaoStatus(m.Status);
     const prio = normalizePrioridade(m.Prioridade);
-    if (status === 'Resolvido') {
+    if (status === 'Concluído') {
       manResolvidos++;
       if (typeof m['Tempo (Dias)'] === 'number' && Number.isFinite(m['Tempo (Dias)'])) {
         tempoSoma += Math.max(0, m['Tempo (Dias)']);
@@ -435,7 +437,7 @@ export function buildDiretoriaData(
       severity: prio === 'Crítica' ? 'critico' : 'alerta',
       filial: formatBranchLabel(m.Filial),
       title: `${m['ID Chamado'] || 'Chamado'} — ${m.Problema || 'Ocorrência de segurança'}`,
-      detail: `${m.Status || 'Pendente'} · Solicitante: ${m.Solicitante || 'Não informado'}`,
+      detail: `${normalizeManutencaoStatus(m.Status)} · Solicitante: ${m.Solicitante || 'Não informado'}`,
       metric: `Prioridade ${prio} · ${m['Tempo (Dias)'] || 0}d`,
     });
   }
