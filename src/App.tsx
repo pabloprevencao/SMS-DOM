@@ -67,11 +67,17 @@ import { Nr23View, type Nr23Tab } from './components/Nr23View';
 import { DashboardDiretoriaView } from './components/DashboardDiretoriaView';
 import { PortalHomeView } from './components/PortalHomeView';
 import { PillarUnderConstructionView } from './components/PillarUnderConstructionView';
+import { SplashIntro } from './components/SplashIntro';
 import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { isDiretoriaModeFromSearch } from './utils/diretoriaHelpers';
 import type { SmsPillar } from './utils/overviewHelpers';
 import { getModuleTheme, resolveActiveThemeKey } from './utils/moduleThemes';
+import {
+  markSplashSeenFlag,
+  readSplashSeenFlag,
+  shouldAutoShowSplash,
+} from './utils/splashTimeline';
 
 const TOP_NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'overview', label: 'Visão Geral' },
@@ -203,6 +209,14 @@ export default function App() {
   const [isDiretoriaStandalone, setIsDiretoriaStandalone] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isDiretoriaModeFromSearch(window.location.search) : false
   );
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return shouldAutoShowSplash({
+      isDiretoriaMode: isDiretoriaModeFromSearch(window.location.search),
+      search: window.location.search,
+      hasSeenInSession: readSplashSeenFlag(),
+    });
+  });
   const [activePillar, setActivePillar] = useState<SmsPillar | null>(null);
   const [activeModule, setActiveModule] = useState<ModuleKey>('overview');
   const [nr23ActiveTab, setNr23ActiveTab] = useState<Nr23Tab>('extintores');
@@ -220,10 +234,19 @@ export default function App() {
 
   useEffect(() => {
     const syncUrlMode = () => {
-      setIsDiretoriaStandalone(isDiretoriaModeFromSearch(window.location.search));
+      const nextDiretoria = isDiretoriaModeFromSearch(window.location.search);
+      setIsDiretoriaStandalone(nextDiretoria);
+      if (nextDiretoria) {
+        setShowSplash(false);
+      }
     };
     window.addEventListener('popstate', syncUrlMode);
     return () => window.removeEventListener('popstate', syncUrlMode);
+  }, []);
+
+  const handleSplashComplete = useCallback(() => {
+    markSplashSeenFlag();
+    setShowSplash(false);
   }, []);
 
   const activeThemeKey = resolveActiveThemeKey(
@@ -247,6 +270,7 @@ export default function App() {
     const url = new URL(window.location.href);
     url.searchParams.set('modo', 'diretoria');
     window.history.pushState({}, '', `${url.pathname}?${url.searchParams.toString()}`);
+    setShowSplash(false);
     setIsDiretoriaStandalone(true);
   }, []);
 
@@ -990,6 +1014,7 @@ export default function App() {
           loading={loading}
           onSelectPillar={handleSelectPillar}
         />
+        {showSplash && <SplashIntro onComplete={handleSplashComplete} />}
         <OfflineIndicator />
       </>
     );
@@ -1003,6 +1028,7 @@ export default function App() {
           pillarKey={activePillar}
           onBackToPillars={handleBackToPillars}
         />
+        {showSplash && <SplashIntro onComplete={handleSplashComplete} />}
         <OfflineIndicator />
       </>
     );
@@ -1454,6 +1480,8 @@ export default function App() {
         onCancel={() => setPendingConfirm(null)}
         onConfirm={executeConfirmedMutation}
       />
+
+      {showSplash && <SplashIntro onComplete={handleSplashComplete} />}
 
       <OfflineIndicator />
     </div>

@@ -46,6 +46,120 @@
   transition: border-color 300ms ease, background-color 300ms ease, color 300ms ease;
 }
 
+/* SplashIntro cinematic stacked crossfade transitions */
+.splash-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.splash-glow-teal {
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 44%,
+    rgba(20, 184, 166, 0.22),
+    rgba(20, 184, 166, 0.07) 44%,
+    transparent 74%
+  );
+}
+
+.splash-glow-cyan {
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 44%,
+    rgba(6, 182, 212, 0.22),
+    rgba(6, 182, 212, 0.07) 44%,
+    transparent 74%
+  );
+}
+
+.splash-glow-emerald {
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 44%,
+    rgba(16, 185, 129, 0.22),
+    rgba(16, 185, 129, 0.07) 44%,
+    transparent 74%
+  );
+}
+
+.splash-glow-brand {
+  background:
+    radial-gradient(ellipse 54% 50% at 50% 45%, rgba(20, 184, 166, 0.22), transparent 68%),
+    radial-gradient(ellipse 38% 36% at 32% 54%, rgba(6, 182, 212, 0.11), transparent 70%),
+    radial-gradient(ellipse 38% 36% at 68% 54%, rgba(16, 185, 129, 0.11), transparent 70%);
+}
+
+.splash-scene-content {
+  transition:
+    opacity 850ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 850ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 850ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.splash-scene-upcoming {
+  opacity: 0;
+  transform: translateY(14px) scale(0.97);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.splash-scene-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+.splash-scene-exited {
+  opacity: 0;
+  transform: translateY(0) scale(1.03);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+.splash-chip {
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.splash-chip-hidden {
+  opacity: 0;
+  transform: translateY(12px);
+  transition-delay: 0ms !important;
+}
+
+.splash-chip-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.splash-stagger-0 {
+  transition-delay: 140ms;
+}
+.splash-stagger-1 {
+  transition-delay: 220ms;
+}
+.splash-stagger-2 {
+  transition-delay: 300ms;
+}
+.splash-stagger-3 {
+  transition-delay: 380ms;
+}
+.splash-stagger-4 {
+  transition-delay: 460ms;
+}
+.splash-stagger-5 {
+  transition-delay: 540ms;
+}
+
+.splash-progress-fill {
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+
 /* Discreet dark scrollbar for sidebar navigation */
 .sidebar-scroll {
   scrollbar-width: thin;
