@@ -7,7 +7,9 @@ export type ModuleKey =
   | 'acidentes'
   | 'epi'
   | 'brigadistas'
-  | 'nr23';
+  | 'nr23'
+  | 'saude'
+  | 'meio_ambiente';
 
 export type SheetKey = 'CIPA' | 'MANUTENCAO' | 'ACIDENTES' | 'TREINAMENTOS' | 'EPI';
 

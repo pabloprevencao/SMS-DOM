@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calculator, ExternalLink, Plus, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Calculator,
+  ExternalLink,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react';
 import type { ExecutiveSummary, ModuleKey, SheetKey, SstDataset } from '../types/sst';
 import {
   PLANILHAS_IDS,
@@ -61,7 +67,7 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const menuCards = useMemo(
+  const segurancaMenuCards = useMemo(
     () => buildOverviewMenuCards(dataset, summary),
     [dataset, summary]
   );
@@ -125,11 +131,17 @@ export function OverviewView({
       ? Math.round((summary.treinamentosEmDia / summary.treinamentosTotal) * 100)
       : 0;
 
+  const criticalPendingsTotal =
+    summary.chamadosAltaPrioridade +
+    summary.treinamentosVencidos +
+    summary.brigadistasVencidos +
+    summary.extintoresVencidos;
+
   return (
     <div className="space-y-7">
       {/* Brand Portal Header with Attached DOM Atacadista Logo */}
       <section
-        aria-label="Identidade e cabeçalho da central de SST"
+        aria-label="Identidade e cabeçalho da central de Segurança do Trabalho"
         className="bg-[#111827] border border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 min-w-0">
@@ -151,10 +163,10 @@ export function OverviewView({
 
           <div className="min-w-0">
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white [text-wrap:balance]">
-              Central de Prevenção e SST
+              Segurança do Trabalho — Central Operacional
             </h2>
             <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-              Acesse diretamente todos os módulos operacionais de Segurança do Trabalho e acompanhe os indicadores sincronizados das 8 bases conectadas.
+              Gerencie os 6 módulos operacionais de segurança com indicadores sincronizados em tempo real das 8 bases conectadas.
             </p>
           </div>
         </div>
@@ -170,40 +182,31 @@ export function OverviewView({
             <p className="text-xs text-slate-400">Pendências Críticas</p>
             <p
               className={`text-2xl font-semibold font-mono tabular-nums mt-0.5 ${
-                summary.chamadosAltaPrioridade +
-                  summary.treinamentosVencidos +
-                  summary.brigadistasVencidos +
-                  summary.extintoresVencidos >
-                0
-                  ? 'text-rose-400'
-                  : 'text-emerald-400'
+                criticalPendingsTotal > 0 ? 'text-rose-400' : 'text-emerald-400'
               }`}
             >
-              {summary.chamadosAltaPrioridade +
-                summary.treinamentosVencidos +
-                summary.brigadistasVencidos +
-                summary.extintoresVencidos}
+              {criticalPendingsTotal}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Main Screen Interactive Menu with Custom Logo for Each Module */}
+      {/* Main Screen Interactive Menu: 6 Segurança Modules in Alphabetical Order */}
       <section aria-label="Menu principal na tela inicial" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-white">Menu Principal de Módulos</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Escolha uma área para abrir o painel completo ou iniciar um novo registro
+              6 módulos de Segurança do Trabalho em ordem alfabética com acesso direto e cadastros rápidos
             </p>
           </div>
-          <span className="text-xs text-slate-400 font-mono tabular-nums">
-            6 módulos SST · 8 bases conectadas
+          <span className="text-xs text-teal-300 font-mono tabular-nums sm:whitespace-nowrap">
+            6 módulos ativos · 8 bases conectadas
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
-          {menuCards.map((card) => (
+          {segurancaMenuCards.map((card) => (
             <article
               key={card.key}
               className={`h-full bg-[#111827] border border-slate-800 ${ACCENT_HOVER_CLASSES[card.accentTone]} rounded-xl p-5 flex flex-col justify-between transition-all duration-200`}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   Calculator,
   ExternalLink,
   Menu,
@@ -64,13 +65,20 @@ import { AcidentesView } from './components/AcidentesView';
 import { EpiView } from './components/EpiView';
 import { Nr23View, type Nr23Tab } from './components/Nr23View';
 import { DashboardDiretoriaView } from './components/DashboardDiretoriaView';
+import { PortalHomeView } from './components/PortalHomeView';
+import { PillarUnderConstructionView } from './components/PillarUnderConstructionView';
 import { BRAND_LOGO_PATH, ModuleLogo } from './components/ModuleLogos';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { isDiretoriaModeFromSearch } from './utils/diretoriaHelpers';
+import type { SmsPillar } from './utils/overviewHelpers';
+import { getModuleTheme, resolveActiveThemeKey } from './utils/moduleThemes';
 
-const NAV_ITEMS: { key: ModuleKey; label: string }[] = [
+const TOP_NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'overview', label: 'Visão Geral' },
   { key: 'diretoria', label: 'Dashboard Diretoria' },
+];
+
+const SEGURANCA_NAV_ITEMS: { key: ModuleKey; label: string }[] = [
   { key: 'acidentes', label: 'Acidentes (CAT)' },
   { key: 'cipa', label: 'CIPA (NR-5)' },
   { key: 'epi', label: 'EPI por Função' },
@@ -149,6 +157,14 @@ const MODULE_META: Record<
     subtitle: 'Extintores, Hidrantes e Brigadistas — controle integrado de proteção contra incêndios',
     primaryActionLabel: 'Novo Extintor',
   },
+  saude: {
+    title: 'Saúde Ocupacional',
+    subtitle: 'Pilar Saúde Ocupacional — Módulo em construção no SMS DOM',
+  },
+  meio_ambiente: {
+    title: 'Meio Ambiente',
+    subtitle: 'Pilar Meio Ambiente — Módulo em construção no SMS DOM',
+  },
 };
 
 function emptyDataset(): SstDataset {
@@ -187,6 +203,7 @@ export default function App() {
   const [isDiretoriaStandalone, setIsDiretoriaStandalone] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isDiretoriaModeFromSearch(window.location.search) : false
   );
+  const [activePillar, setActivePillar] = useState<SmsPillar | null>(null);
   const [activeModule, setActiveModule] = useState<ModuleKey>('overview');
   const [nr23ActiveTab, setNr23ActiveTab] = useState<Nr23Tab>('extintores');
   const [cipaActiveTab, setCipaActiveTab] = useState<CipaViewTab>('kanban_processo');
@@ -208,6 +225,23 @@ export default function App() {
     window.addEventListener('popstate', syncUrlMode);
     return () => window.removeEventListener('popstate', syncUrlMode);
   }, []);
+
+  const activeThemeKey = resolveActiveThemeKey(
+    activePillar,
+    activeModule,
+    isDiretoriaStandalone
+  );
+  const activeTheme = useMemo(
+    () => getModuleTheme(activeThemeKey),
+    [activeThemeKey]
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.style.setProperty('--module-accent-hex', activeTheme.hex);
+    document.documentElement.style.setProperty('--module-accent-rgb', activeTheme.rgb);
+    document.documentElement.dataset.moduleTheme = activeTheme.key;
+  }, [activeTheme]);
 
   const enterDiretoriaStandaloneMode = useCallback(() => {
     const url = new URL(window.location.href);
@@ -755,7 +789,25 @@ export default function App() {
     return base;
   }, [activeModule, nr23ActiveTab, cipaActiveTab]);
 
+  const handleSelectPillar = (pillar: SmsPillar) => {
+    setActivePillar(pillar);
+    if (pillar === 'seguranca') {
+      setActiveModule('overview');
+    }
+    setMobileMenuOpen(false);
+  };
+
+  const handleBackToPillars = () => {
+    setActivePillar(null);
+    setMobileMenuOpen(false);
+  };
+
   const handleSelectNav = (key: ModuleKey) => {
+    if (key === 'saude' || key === 'meio_ambiente') {
+      setActivePillar(key);
+      setMobileMenuOpen(false);
+      return;
+    }
     if (key === 'brigadistas') {
       setActiveModule('nr23');
       setNr23ActiveTab('brigadistas');
@@ -803,7 +855,9 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-[#0B1120] text-slate-100 flex flex-col">
-        <header className="no-print sticky top-0 z-30 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5">
+        <header
+          className={`no-print sticky top-0 z-30 module-themed-header backdrop-blur border-b ${activeTheme.headerBorderClass} px-4 sm:px-6 lg:px-8 py-3.5 transition-colors duration-300`}
+        >
           <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="bg-white rounded-md px-2.5 py-1.5 flex items-center justify-center shrink-0">
@@ -841,7 +895,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-teal-400 hover:bg-teal-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-300 whitespace-nowrap shrink-0 cursor-pointer ${activeTheme.primaryButtonClass}`}
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 Exportar / Imprimir PDF
@@ -927,6 +981,33 @@ export default function App() {
     );
   }
 
+  // --- Home Portal of 3 Independent SMS Pillars (No Sidebar) ---
+  if (activePillar === null) {
+    return (
+      <>
+        <PortalHomeView
+          summary={summary}
+          loading={loading}
+          onSelectPillar={handleSelectPillar}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  // --- Dedicated Pillar Pages for Saúde Ocupacional and Meio Ambiente (No Sidebar, Zero Apps Script Calls) ---
+  if (activePillar === 'saude' || activePillar === 'meio_ambiente') {
+    return (
+      <>
+        <PillarUnderConstructionView
+          pillarKey={activePillar}
+          onBackToPillars={handleBackToPillars}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100 flex">
       {/* Mobile Sidebar Backdrop */}
@@ -938,42 +1019,53 @@ export default function App() {
         />
       )}
 
-      {/* Left Sidebar (264px) — Complete Menu for All Functions */}
+      {/* Left Sidebar (264px) — Segurança do Trabalho Complete Workspace */}
       <aside
         aria-label="Menu principal de funções"
         className={`no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-66 bg-[#0F172A] border-r border-slate-800/90 text-slate-200 flex flex-col shrink-0 transition-transform duration-200 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="px-4 py-3.5 flex items-center justify-between gap-2 border-b border-slate-800/90 shrink-0">
+        <div className="px-4 py-3.5 space-y-2.5 border-b border-slate-800/90 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => handleSelectNav('overview')}
+              aria-label="Voltar para Visão Geral — DOM Atacadista Prevenção SST"
+              className="bg-white/95 hover:bg-white rounded-xl px-3.5 py-2 flex items-center justify-center shrink-0 ring-1 ring-white/10 shadow-sm transition-all cursor-pointer"
+            >
+              <img
+                src={BRAND_LOGO_PATH}
+                alt="DOM Atacadista"
+                referrerPolicy="no-referrer"
+                className="h-7 w-auto object-contain select-none"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Fechar menu lateral"
+              className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => handleSelectNav('overview')}
-            aria-label="Voltar para Visão Geral — DOM Atacadista Prevenção SST"
-            className="bg-white/95 hover:bg-white rounded-xl px-3.5 py-2 flex items-center justify-center shrink-0 ring-1 ring-white/10 shadow-sm transition-all cursor-pointer"
+            onClick={handleBackToPillars}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-teal-300 bg-[#111827] hover:bg-slate-800/90 border border-slate-800 hover:border-teal-500/40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
-            <img
-              src={BRAND_LOGO_PATH}
-              alt="DOM Atacadista"
-              referrerPolicy="no-referrer"
-              className="h-7 w-auto object-contain select-none"
-            />
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Fechar menu lateral"
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded cursor-pointer"
-          >
-            <X className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            Trocar Pilar
           </button>
         </div>
 
-        <nav className="sidebar-scroll flex-1 px-3 py-3 space-y-4 overflow-y-auto">
-          {/* Primary Modules */}
+        <nav className="sidebar-scroll flex-1 px-3 py-3 space-y-3.5 overflow-y-auto">
+          {/* Fixed Top Navigation */}
           <div className="flex flex-col gap-1">
-            <p className="px-3 pb-1 text-xs font-medium text-slate-400">Módulos SST</p>
-            {NAV_ITEMS.map((item) => {
+            <p className="px-3 pb-1 text-xs font-medium text-slate-400">Painéis</p>
+            {TOP_NAV_ITEMS.map((item) => {
               const active = activeModule === item.key;
               return (
                 <button
@@ -981,12 +1073,52 @@ export default function App() {
                   type="button"
                   onClick={() => handleSelectNav(item.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-2.5 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`relative w-full flex items-center gap-3 px-2.5 py-2 text-sm font-medium rounded-lg border transition-colors duration-300 whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-teal-500/15 text-teal-200 border border-teal-500/35'
-                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border border-transparent'
+                      ? activeTheme.sidebarActiveClass
+                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border-transparent'
                   }`}
                 >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full transition-colors duration-300 ${activeTheme.sidebarIndicatorClass}`}
+                    />
+                  )}
+                  <ModuleLogo module={item.key} size="sm" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Segurança Pillar — 6 Alphabetical Modules */}
+          <div className="flex flex-col gap-1 pt-2.5 border-t border-slate-800/80">
+            <p
+              className={`px-3 pb-1 text-xs font-medium transition-colors duration-300 ${activeTheme.sectionLabelClass}`}
+            >
+              Segurança
+            </p>
+            {SEGURANCA_NAV_ITEMS.map((item) => {
+              const active = activeModule === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleSelectNav(item.key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative w-full flex items-center gap-3 px-2.5 py-1.5 text-sm font-medium rounded-lg border transition-colors duration-300 whitespace-nowrap cursor-pointer ${
+                    active
+                      ? activeTheme.sidebarActiveClass
+                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border-transparent'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full transition-colors duration-300 ${activeTheme.sidebarIndicatorClass}`}
+                    />
+                  )}
                   <ModuleLogo module={item.key} size="sm" />
                   <span className="truncate">{item.label}</span>
                 </button>
@@ -1002,18 +1134,24 @@ export default function App() {
                 key={action.label}
                 type="button"
                 onClick={() => handleQuickAction(action.module, action.nr23Tab, action.cipaTab)}
-                className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 ${activeTheme.quickActionHoverClass} hover:bg-slate-800/60 rounded-md transition-colors duration-300 whitespace-nowrap cursor-pointer`}
               >
-                <Plus className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                <Plus
+                  className={`w-3.5 h-3.5 shrink-0 transition-colors duration-300 ${activeTheme.quickActionIconClass}`}
+                  aria-hidden="true"
+                />
                 <span className="truncate">{action.label}</span>
               </button>
             ))}
             <button
               type="button"
               onClick={requestRecalcularTreinamentos}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-teal-300 hover:bg-slate-800/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium text-slate-300 ${activeTheme.quickActionHoverClass} hover:bg-slate-800/60 rounded-md transition-colors duration-300 whitespace-nowrap cursor-pointer`}
             >
-              <Calculator className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+              <Calculator
+                className={`w-3.5 h-3.5 shrink-0 transition-colors duration-300 ${activeTheme.quickActionIconClass}`}
+                aria-hidden="true"
+              />
               <span className="truncate">Recalcular Validades NR</span>
             </button>
           </div>
@@ -1045,8 +1183,10 @@ export default function App() {
 
       {/* Main Workspace Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar Contract */}
-        <header className="no-print sticky top-0 z-30 h-16 bg-[#0F172A]/95 backdrop-blur border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        {/* Top Bar Contract with Dynamic Module Theme */}
+        <header
+          className={`no-print sticky top-0 z-30 h-16 module-themed-header backdrop-blur border-b ${activeTheme.headerBorderClass} px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-colors duration-300`}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1057,16 +1197,26 @@ export default function App() {
               <Menu className="w-5 h-5" />
             </button>
 
-            <nav aria-label="Caminho atual" className="flex items-center gap-2 text-sm min-w-0">
+            <nav aria-label="Caminho atual" className="flex items-center gap-2.5 text-sm min-w-0">
               <span className="text-slate-400 hidden sm:inline whitespace-nowrap">
                 Prevenção SST
               </span>
-              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
+              <span
+                className={`hidden sm:inline font-semibold transition-colors duration-300 ${activeTheme.breadcrumbAccentClass}`}
+                aria-hidden="true"
+              >
                 /
               </span>
-              <h1 className="text-base font-semibold text-white truncate">
-                {currentMeta.title}
-              </h1>
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-5 rounded-full shrink-0 transition-colors duration-300 ${activeTheme.breadcrumbPillClass}`}
+                />
+                <ModuleLogo module={activeModule} size="sm" className="hidden sm:block" />
+                <h1 className="text-base font-semibold text-white truncate">
+                  {currentMeta.title}
+                </h1>
+              </span>
             </nav>
           </div>
 
@@ -1089,7 +1239,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCreateModalFor(activeModule)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-teal-400 hover:bg-teal-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-300 whitespace-nowrap shrink-0 cursor-pointer ${activeTheme.primaryButtonClass}`}
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 {currentMeta.primaryActionLabel}
@@ -1291,6 +1441,7 @@ export default function App() {
                   onRequestDeleteBrigadista={requestDeleteBrigadista}
                 />
               )}
+
             </>
           )}
         </main>

@@ -8,6 +8,24 @@ import { normalizeEpiRows, computeEpiStats } from './epiHelpers';
 import { computeBrigadistasStats } from './brigadistasHelpers';
 import { computeExtintoresStats, computeHidrantesStats } from './nr23Helpers';
 
+export type SmsPillar = 'seguranca' | 'saude' | 'meio_ambiente';
+export type SmsPillarFilter = 'todos' | SmsPillar;
+
+export interface SmsPortalPillarCard {
+  key: SmsPillar;
+  title: string;
+  description: string;
+  status: 'ativo' | 'em_construcao';
+  statusLabel: string;
+  summaryLine: string;
+  metrics?: {
+    activeModules: number;
+    criticalPendings: number;
+    complianceRate: number | null;
+  };
+  actionLabel: string;
+}
+
 export interface OverviewMenuCardItem {
   key: ModuleKey;
   title: string;
@@ -15,6 +33,9 @@ export interface OverviewMenuCardItem {
   primaryMetric: string;
   secondaryMetric: string;
   accentTone: 'orange' | 'sky' | 'emerald' | 'rose' | 'amber' | 'red';
+  pillar: SmsPillar;
+  pillarLabel: 'Segurança' | 'Saúde' | 'Meio Ambiente';
+  underConstruction?: boolean;
   actionLabel: string;
   quickCreateLabel?: string;
   secondaryActionLabel?: string;
@@ -27,6 +48,61 @@ export interface OverviewCipaHighlight {
   date: string;
   detail: string;
   tone: 'danger' | 'warn' | 'info';
+}
+
+export function buildSmsPillarPortalCards(
+  summary: ExecutiveSummary
+): SmsPortalPillarCard[] {
+  const complianceRate =
+    summary.treinamentosTotal > 0
+      ? Math.round((summary.treinamentosEmDia / summary.treinamentosTotal) * 100)
+      : null;
+
+  const criticalPendings =
+    summary.chamadosAltaPrioridade +
+    summary.treinamentosVencidos +
+    summary.brigadistasVencidos +
+    summary.extintoresVencidos;
+
+  const complianceText = complianceRate !== null ? `${complianceRate}%` : '—';
+
+  return [
+    {
+      key: 'seguranca',
+      title: 'Segurança do Trabalho',
+      description:
+        'Gestão integrada de NR-5 (CIPA), NR-23 (Incêndio), EPIs por função, treinamentos NR, manutenção preventiva e controle de CATs.',
+      status: 'ativo',
+      statusLabel: 'Ativo',
+      summaryLine: `6 módulos ativos · ${criticalPendings} pendências críticas · ${complianceText} conformidade NR`,
+      metrics: {
+        activeModules: 6,
+        criticalPendings,
+        complianceRate,
+      },
+      actionLabel: 'Acessar Segurança',
+    },
+    {
+      key: 'saude',
+      title: 'Saúde Ocupacional',
+      description:
+        'Atestados médicos, PCMSO / ASO e indicadores de saúde',
+      status: 'em_construcao',
+      statusLabel: 'Em construção',
+      summaryLine: 'Integração futura às planilhas do SMS DOM',
+      actionLabel: 'Acessar Saúde',
+    },
+    {
+      key: 'meio_ambiente',
+      title: 'Meio Ambiente',
+      description:
+        'Gestão de resíduos, consumo de água/energia e licenças',
+      status: 'em_construcao',
+      statusLabel: 'Em construção',
+      summaryLine: 'Integração futura às planilhas do SMS DOM',
+      actionLabel: 'Acessar Meio Ambiente',
+    },
+  ];
 }
 
 export function buildOverviewMenuCards(
@@ -56,6 +132,8 @@ export function buildOverviewMenuCards(
       primaryMetric: `${summary.acidentesTotal} registros`,
       secondaryMetric: `${summary.acidentesComAfastamento} c/ afastamento · ${summary.diasAfastadosTotal} dias`,
       accentTone: 'rose',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Abrir Acidentes',
       quickCreateLabel: 'Registrar CAT',
     },
@@ -66,6 +144,8 @@ export function buildOverviewMenuCards(
       primaryMetric: `${cipaKpis.unidadesTotal} unidades`,
       secondaryMetric: `${cipaKpis.alertasUrgentes} alertas NR-5 · ${cipaKpis.reunioesProximas} reuniões próximas`,
       accentTone: 'emerald',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Abrir Kanban CIPA',
       secondaryActionLabel: 'Estabilidade',
     },
@@ -76,6 +156,8 @@ export function buildOverviewMenuCards(
       primaryMetric: `${epiStats.uniqueEpis.length} EPIs`,
       secondaryMetric: `${epiStats.setores.length} setores · ${epiStats.cargos.length} cargos`,
       accentTone: 'amber',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Consultar EPIs',
       quickCreateLabel: 'Cadastrar EPI',
     },
@@ -89,6 +171,8 @@ export function buildOverviewMenuCards(
           ? `${summary.chamadosAltaPrioridade} críticos/alta · SLA ${summary.tempoMedioResolucaoDias}d`
           : `${summary.chamadosResolvidos} concluídos · SLA ${summary.tempoMedioResolucaoDias}d`,
       accentTone: 'orange',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Abrir Manutenção',
       quickCreateLabel: 'Novo Chamado',
     },
@@ -99,6 +183,8 @@ export function buildOverviewMenuCards(
       primaryMetric: `${extintoresStats.total} ext. · ${hidrantesStats.total} hid. · ${brigadistasStats.total} brig.`,
       secondaryMetric: `${extintoresStats.validos + hidrantesStats.validos + brigadistasStats.validos} válidos · ${extintoresStats.aVencer + hidrantesStats.aVencer + brigadistasStats.aVencer} a vencer · ${extintoresStats.vencidos + hidrantesStats.vencidos + brigadistasStats.vencidos} vencidos`,
       accentTone: 'red',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Abrir NR-23',
       quickCreateLabel: 'Novo Extintor',
     },
@@ -109,10 +195,20 @@ export function buildOverviewMenuCards(
       primaryMetric: summary.treinamentosTotal > 0 ? `${complianceRate}% em dia` : '0 registros',
       secondaryMetric: `${summary.treinamentosVencidos} vencidos · ${summary.treinamentosPendentesAssinatura} s/ assinatura`,
       accentTone: 'sky',
+      pillar: 'seguranca',
+      pillarLabel: 'Segurança',
       actionLabel: 'Abrir Treinamentos',
       quickCreateLabel: 'Cadastrar',
     },
   ];
+}
+
+export function filterOverviewMenuCardsByPillar(
+  cards: OverviewMenuCardItem[],
+  pillarFilter: SmsPillarFilter
+): OverviewMenuCardItem[] {
+  if (pillarFilter === 'todos') return cards;
+  return cards.filter((card) => card.pillar === pillarFilter);
 }
 
 export function buildOverviewCipaHighlights(

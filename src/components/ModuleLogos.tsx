@@ -427,6 +427,87 @@ export function ModuleLogo({ module, size = 'md', className = '' }: ModuleLogoPr
         </svg>
       );
 
+    case 'saude':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#0A2530"
+            stroke="#06B6D4"
+            strokeOpacity="0.52"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M24 35.5C24 35.5 12 28.4 12 19.6C12 15.6 15.1 12.5 18.8 12.5C21.1 12.5 23 13.7 24 15.5C25 13.7 26.9 12.5 29.2 12.5C32.9 12.5 36 15.6 36 19.6C36 28.4 24 35.5 24 35.5Z"
+            fill="#06B6D4"
+            fillOpacity="0.18"
+            stroke="#22D3EE"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M15.5 23H19.5L21.5 18.8L24.8 26.6L26.8 23H32.5"
+            stroke="#A5F3FC"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'meio_ambiente':
+      return (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={baseClass}
+          aria-hidden="true"
+        >
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="11"
+            fill="#0A2916"
+            stroke="#22C55E"
+            strokeOpacity="0.52"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M35.5 12.5C23.5 12.5 14 18.5 14 30.5C14 33 14.8 34.8 16 36C28 36 35.5 27.5 35.5 12.5Z"
+            fill="#22C55E"
+            fillOpacity="0.22"
+            stroke="#4ADE80"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M13 36.5C17.5 31.5 23.5 25.5 31.5 18.5"
+            stroke="#BBF7D0"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+          />
+          <path
+            d="M21 28.5H27.5"
+            stroke="#86EFAC"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
     case 'sheets':
       return (
         <svg

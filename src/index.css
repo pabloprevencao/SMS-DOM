@@ -25,8 +25,25 @@
   }
 }
 
+:root {
+  --module-accent-hex: #14B8A6;
+  --module-accent-rgb: 20, 184, 166;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dynamic radial accent glow for module & pillar top headers */
+.module-themed-header {
+  background-color: rgba(15, 23, 42, 0.94);
+  background-image: radial-gradient(
+    ellipse 52% 135% at 16% 0%,
+    rgba(var(--module-accent-rgb), 0.14),
+    rgba(var(--module-accent-rgb), 0.04) 48%,
+    transparent 74%
+  );
+  transition: border-color 300ms ease, background-color 300ms ease, color 300ms ease;
 }
 
 /* Discreet dark scrollbar for sidebar navigation */

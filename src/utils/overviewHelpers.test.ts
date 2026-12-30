@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildOverviewCipaHighlights, buildOverviewMenuCards } from './overviewHelpers';
+import {
+  buildOverviewCipaHighlights,
+  buildOverviewMenuCards,
+  buildSmsPillarPortalCards,
+} from './overviewHelpers';
 import type { ExecutiveSummary, SstDataset } from '../types/sst';
 
 const SAMPLE_DATASET: SstDataset = {
@@ -175,7 +179,47 @@ const SAMPLE_SUMMARY: ExecutiveSummary = {
   extintoresAvaria: 1,
 };
 
-test('buildOverviewMenuCards returns all 6 operational modules in alphabetical order with unified NR-23 metrics', () => {
+test('buildSmsPillarPortalCards returns Segurança (active with real metrics), Saúde Ocupacional, and Meio Ambiente', () => {
+  const pillars = buildSmsPillarPortalCards(SAMPLE_SUMMARY);
+  assert.equal(pillars.length, 3);
+  assert.deepEqual(
+    pillars.map((p) => p.key),
+    ['seguranca', 'saude', 'meio_ambiente']
+  );
+
+  // Segurança active card with live metrics
+  assert.equal(pillars[0].title, 'Segurança do Trabalho');
+  assert.equal(pillars[0].status, 'ativo');
+  assert.equal(pillars[0].actionLabel, 'Acessar Segurança');
+  assert.equal(pillars[0].metrics?.activeModules, 6);
+  // 4 high-priority + 12 overdue trainings + 1 overdue brigadista + 1 overdue extinguisher = 18
+  assert.equal(pillars[0].metrics?.criticalPendings, 18);
+  assert.equal(pillars[0].metrics?.complianceRate, 80);
+  assert.equal(
+    pillars[0].summaryLine,
+    '6 módulos ativos · 18 pendências críticas · 80% conformidade NR'
+  );
+
+  // Saúde Ocupacional under construction
+  assert.equal(pillars[1].title, 'Saúde Ocupacional');
+  assert.equal(pillars[1].status, 'em_construcao');
+  assert.equal(pillars[1].actionLabel, 'Acessar Saúde');
+  assert.equal(
+    pillars[1].description,
+    'Atestados médicos, PCMSO / ASO e indicadores de saúde'
+  );
+
+  // Meio Ambiente under construction
+  assert.equal(pillars[2].title, 'Meio Ambiente');
+  assert.equal(pillars[2].status, 'em_construcao');
+  assert.equal(pillars[2].actionLabel, 'Acessar Meio Ambiente');
+  assert.equal(
+    pillars[2].description,
+    'Gestão de resíduos, consumo de água/energia e licenças'
+  );
+});
+
+test('buildOverviewMenuCards returns the 6 alphabetical Segurança modules with live metrics', () => {
   const cards = buildOverviewMenuCards(SAMPLE_DATASET, SAMPLE_SUMMARY);
   assert.equal(cards.length, 6);
   assert.deepEqual(
@@ -184,6 +228,8 @@ test('buildOverviewMenuCards returns all 6 operational modules in alphabetical o
   );
 
   assert.equal(cards[0].primaryMetric, '3 registros');
+  assert.equal(cards[0].pillar, 'seguranca');
+  assert.equal(cards[0].pillarLabel, 'Segurança');
   assert.equal(cards[1].primaryMetric, '2 unidades');
   assert.match(cards[1].secondaryMetric, /1 alertas NR-5/);
   assert.equal(cards[1].secondaryActionLabel, 'Estabilidade');
